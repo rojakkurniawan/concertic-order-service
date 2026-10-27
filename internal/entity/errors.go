@@ -14,6 +14,21 @@ var (
 
 	// ErrOrderNotPending indicates that the order is no longer waiting for payment.
 	ErrOrderNotPending = errors.New("order is not pending")
+
+	// ErrTicketNotFound indicates that the requested ticket code does not exist.
+	ErrTicketNotFound = errors.New("ticket not found")
+
+	// ErrTicketUsed indicates that the ticket was already admitted.
+	ErrTicketUsed = errors.New("ticket has already been used")
+
+	// ErrTicketVoided indicates that a refund cancelled the ticket.
+	ErrTicketVoided = errors.New("ticket has been voided")
+
+	// ErrOrderNotPaid indicates that the order is not paid.
+	ErrOrderNotPaid = errors.New("order is not paid")
+
+	// ErrOrderHasUsedTicket indicates that a paid order includes an admitted ticket.
+	ErrOrderHasUsedTicket = errors.New("order has a used ticket")
 )
 
 // InvalidRequestError is an ErrInvalidRequest with a client-safe reason.

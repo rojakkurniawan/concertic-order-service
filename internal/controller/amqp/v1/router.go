@@ -48,6 +48,7 @@ func NewRoutes(orders usecase.Order) map[string]Handler {
 		QueueRejected: r.rejected,
 		QueueReleased: r.released,
 		QueueConsumed: r.consumed,
+		QueueRefunded: r.refunded,
 	}
 }
 

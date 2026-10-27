@@ -39,9 +39,11 @@ type Item struct {
 
 // Attendee is one person on a ticket line.
 type Attendee struct {
-	Name  string  `json:"name"            example:"Sari Wulandari"`
-	Email string  `json:"email"           example:"sari@example.com"`
-	Phone *string `json:"phone,omitempty" example:"081234567890"`
+	Name   string  `json:"name"             example:"Sari Wulandari"`
+	Email  string  `json:"email"            example:"sari@example.com"`
+	Phone  *string `json:"phone,omitempty"  example:"081234567890"`
+	Code   *string `json:"code,omitempty"   example:"K7M2Q9HX4P"`
+	Status *string `json:"status,omitempty" example:"valid"`
 } // @name v1.OrderAttendee
 
 func newOrder(order entity.Order) Order {
@@ -49,10 +51,18 @@ func newOrder(order entity.Order) Order {
 	for _, item := range order.Items {
 		attendees := make([]Attendee, 0, len(item.Attendees))
 		for _, attendee := range item.Attendees {
+			var status *string
+			if attendee.TicketStatus != nil {
+				value := string(*attendee.TicketStatus)
+				status = &value
+			}
+
 			attendees = append(attendees, Attendee{
-				Name:  attendee.Name,
-				Email: attendee.Email,
-				Phone: attendee.Phone,
+				Name:   attendee.Name,
+				Email:  attendee.Email,
+				Phone:  attendee.Phone,
+				Code:   attendee.Code,
+				Status: status,
 			})
 		}
 

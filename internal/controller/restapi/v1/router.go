@@ -27,5 +27,12 @@ func NewRoutes(apiV1Group *gin.RouterGroup, order usecase.Order, jwtManager *jwt
 	adminOrders := protected.Group("/admin/orders", middleware.RequireRoles(entity.RoleAdmin))
 	{
 		adminOrders.POST("/:orderID/payments/confirm", r.confirmPayment)
+		adminOrders.POST("/:orderID/refund", r.refundOrder)
+	}
+
+	adminTickets := protected.Group("/admin/tickets", middleware.RequireRoles(entity.RoleAdmin))
+	{
+		adminTickets.GET("/:code", r.getTicket)
+		adminTickets.POST("/:code/verify", r.verifyTicket)
 	}
 }

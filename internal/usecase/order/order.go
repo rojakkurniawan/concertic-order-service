@@ -102,6 +102,36 @@ func (uc *UseCase) Get(ctx context.Context, userID, orderID string) (entity.Orde
 	return order, nil
 }
 
+// GetTicket returns the issued ticket for a code.
+func (uc *UseCase) GetTicket(ctx context.Context, code string) (entity.IssuedTicket, error) {
+	code, err := normalizeTicketCode(code)
+	if err != nil {
+		return entity.IssuedTicket{}, err
+	}
+
+	ticket, err := uc.orders.GetTicketByCode(ctx, code)
+	if err != nil {
+		return entity.IssuedTicket{}, err
+	}
+
+	return ticket, nil
+}
+
+// VerifyTicket admits a valid ticket once.
+func (uc *UseCase) VerifyTicket(ctx context.Context, code string) (entity.IssuedTicket, error) {
+	code, err := normalizeTicketCode(code)
+	if err != nil {
+		return entity.IssuedTicket{}, err
+	}
+
+	ticket, err := uc.orders.MarkTicketUsed(ctx, code, time.Now().UTC())
+	if err != nil {
+		return entity.IssuedTicket{}, err
+	}
+
+	return ticket, nil
+}
+
 // Confirm asks the event service to consume stock for a payable pending order.
 func (uc *UseCase) Confirm(ctx context.Context, orderID string) (entity.Order, error) {
 	orderID = strings.TrimSpace(orderID)
@@ -128,6 +158,36 @@ func (uc *UseCase) Confirm(ctx context.Context, orderID string) (entity.Order, e
 	order, err := uc.orders.GetByID(ctx, orderID)
 	if err != nil {
 		return entity.Order{}, fmt.Errorf("order.UseCase.Confirm: uc.orders.GetByID: %w", err)
+	}
+
+	return order, nil
+}
+
+// Refund asks the event service to return consumed stock when no ticket has been used.
+func (uc *UseCase) Refund(ctx context.Context, orderID string) (entity.Order, error) {
+	orderID = strings.TrimSpace(orderID)
+	if err := uuid.Validate(orderID); err != nil {
+		return entity.Order{}, entity.InvalidRequest("order ID must be a valid UUID")
+	}
+
+	status, err := uc.orders.ClaimRefund(ctx, orderID, time.Now().UTC())
+	if err != nil {
+		if errors.Is(err, entity.ErrOrderNotFound) || errors.Is(err, entity.ErrOrderNotPaid) || errors.Is(err, entity.ErrOrderHasUsedTicket) {
+			return entity.Order{}, err
+		}
+
+		return entity.Order{}, fmt.Errorf("order.UseCase.Refund: uc.orders.ClaimRefund: %w", err)
+	}
+
+	if status != entity.OrderStatusRefunded {
+		if err := uc.stock.Refund(ctx, orderID); err != nil {
+			return entity.Order{}, fmt.Errorf("order.UseCase.Refund: uc.stock.Refund: %w", err)
+		}
+	}
+
+	order, err := uc.orders.GetByID(ctx, orderID)
+	if err != nil {
+		return entity.Order{}, fmt.Errorf("order.UseCase.Refund: uc.orders.GetByID: %w", err)
 	}
 
 	return order, nil
@@ -176,6 +236,20 @@ func (uc *UseCase) ApplyConsumed(ctx context.Context, orderID string) error {
 
 	if err := uc.orders.MarkPaid(ctx, orderID, time.Now().UTC()); err != nil {
 		return fmt.Errorf("order.UseCase.ApplyConsumed: uc.orders.MarkPaid: %w", err)
+	}
+
+	return nil
+}
+
+// ApplyRefunded marks a refunding order refunded after its stock was returned.
+func (uc *UseCase) ApplyRefunded(ctx context.Context, orderID string) error {
+	orderID = strings.TrimSpace(orderID)
+	if err := uuid.Validate(orderID); err != nil {
+		return entity.InvalidRequest("order_id must be a valid UUID")
+	}
+
+	if err := uc.orders.MarkRefunded(ctx, orderID, time.Now().UTC()); err != nil {
+		return fmt.Errorf("order.UseCase.ApplyRefunded: uc.orders.MarkRefunded: %w", err)
 	}
 
 	return nil
@@ -311,6 +385,21 @@ func (uc *UseCase) normalizeAttendees(input []entity.OrderAttendeeCreate) ([]ent
 	}
 
 	return attendees, nil
+}
+
+func normalizeTicketCode(code string) (string, error) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if len(code) != entity.TicketCodeLength {
+		return "", entity.InvalidRequest("invalid ticket code")
+	}
+
+	for _, char := range code {
+		if !strings.ContainsRune(entity.TicketCodeAlphabet, char) {
+			return "", entity.InvalidRequest("invalid ticket code")
+		}
+	}
+
+	return code, nil
 }
 
 func paymentCode(orderID string) string {

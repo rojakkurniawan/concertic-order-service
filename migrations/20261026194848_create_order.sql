@@ -12,7 +12,7 @@ CREATE TABLE orders (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at TIMESTAMPTZ,
     CONSTRAINT orders_status_check
-        CHECK (status IN ('processing', 'pending', 'confirming', 'paid', 'cancelled', 'expired'))
+        CHECK (status IN ('processing', 'pending', 'confirming', 'paid', 'cancelled', 'expired', 'refunding', 'refunded'))
 );
 
 CREATE TABLE order_items (
@@ -52,7 +52,18 @@ CREATE INDEX order_items_order_id_idx
 CREATE INDEX order_attendees_order_item_id_idx
     ON order_attendees (order_item_id);
 
+CREATE TABLE issued_tickets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_attendee_id UUID NOT NULL UNIQUE REFERENCES order_attendees (id),
+    code VARCHAR(10) NOT NULL UNIQUE,
+    status VARCHAR(50) NOT NULL DEFAULT 'valid',
+    used_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT issued_tickets_status_check CHECK (status IN ('valid', 'used', 'void'))
+);
+
 -- +goose Down
+DROP TABLE IF EXISTS issued_tickets;
 DROP TABLE IF EXISTS order_attendees;
 DROP TABLE IF EXISTS order_items;
 DROP TABLE IF EXISTS orders;

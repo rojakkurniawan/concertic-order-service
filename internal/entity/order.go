@@ -23,12 +23,18 @@ const (
 
 	// OrderStatusExpired identifies an order whose payment window elapsed.
 	OrderStatusExpired OrderStatus = "expired"
+
+	// OrderStatusRefunding identifies an order whose refund is being processed.
+	OrderStatusRefunding OrderStatus = "refunding"
+
+	// OrderStatusRefunded identifies an order whose consumed stock was returned.
+	OrderStatusRefunded OrderStatus = "refunded"
 )
 
 // Valid reports whether the status is supported by the application.
 func (s OrderStatus) Valid() bool {
 	switch s {
-	case OrderStatusProcessing, OrderStatusPending, OrderStatusConfirming, OrderStatusPaid, OrderStatusCancelled, OrderStatusExpired:
+	case OrderStatusProcessing, OrderStatusPending, OrderStatusConfirming, OrderStatusPaid, OrderStatusCancelled, OrderStatusExpired, OrderStatusRefunding, OrderStatusRefunded:
 		return true
 	default:
 		return false
@@ -63,11 +69,50 @@ type OrderItem struct {
 	Attendees  []OrderAttendee
 }
 
+const (
+	// TicketCodeLength is the number of characters in an issued ticket code.
+	TicketCodeLength = 10
+
+	// TicketCodeAlphabet is the character set used for issued ticket codes.
+	TicketCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+)
+
+// IssuedTicketStatus is the admission state of a ticket created after payment.
+type IssuedTicketStatus string
+
+const (
+	// IssuedTicketStatusValid identifies a ticket that has not been used.
+	IssuedTicketStatusValid IssuedTicketStatus = "valid"
+
+	// IssuedTicketStatusUsed identifies a ticket that has been admitted.
+	IssuedTicketStatusUsed IssuedTicketStatus = "used"
+
+	// IssuedTicketStatusVoid identifies a ticket cancelled by a refund.
+	IssuedTicketStatusVoid IssuedTicketStatus = "void"
+)
+
+// IssuedTicket is one attendee's ticket after the order is paid.
+type IssuedTicket struct {
+	Code          string
+	Status        IssuedTicketStatus
+	OrderID       string
+	EventID       string
+	TicketID      string
+	TicketName    *string
+	ValidOn       *time.Time
+	AttendeeName  string
+	AttendeeEmail string
+	AttendeePhone *string
+	UsedAt        *time.Time
+}
+
 // OrderAttendee is one person admitted by an order item.
 type OrderAttendee struct {
-	Name  string
-	Email string
-	Phone *string
+	Name         string
+	Email        string
+	Phone        *string
+	Code         *string
+	TicketStatus *IssuedTicketStatus
 }
 
 // OrderCreate is the buyer checkout input.

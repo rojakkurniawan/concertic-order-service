@@ -31,6 +31,7 @@ func NewRouter(orders usecase.Order) map[string]server.Route {
 		v1.QueueRejected: {Consumer: "order-stock-rejected", Handler: adapt(handlers[v1.QueueRejected])},
 		v1.QueueReleased: {Consumer: "order-stock-released", Handler: adapt(handlers[v1.QueueReleased])},
 		v1.QueueConsumed: {Consumer: "order-stock-consumed", Handler: adapt(handlers[v1.QueueConsumed])},
+		v1.QueueRefunded: {Consumer: "order-stock-refunded", Handler: adapt(handlers[v1.QueueRefunded])},
 	}
 }
 

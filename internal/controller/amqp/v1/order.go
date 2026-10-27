@@ -70,3 +70,16 @@ func (r *V1) consumed(ctx context.Context, body []byte) (Reply, error) {
 
 	return Reply{}, nil
 }
+
+func (r *V1) refunded(ctx context.Context, body []byte) (Reply, error) {
+	var message request.Refunded
+	if err := decode(body, &message); err != nil {
+		return Reply{}, fmt.Errorf("v1.Order.refunded: json.Unmarshal: %w", err)
+	}
+
+	if err := r.orders.ApplyRefunded(ctx, message.OrderID); err != nil {
+		return Reply{}, fmt.Errorf("v1.Order.refunded: r.orders.ApplyRefunded: %w", err)
+	}
+
+	return Reply{}, nil
+}

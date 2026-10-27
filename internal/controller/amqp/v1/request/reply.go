@@ -32,3 +32,8 @@ type Released struct {
 type Consumed struct {
 	OrderID string `json:"order_id"`
 }
+
+// Refunded is the stock.refunded reply.
+type Refunded struct {
+	OrderID string `json:"order_id"`
+}
