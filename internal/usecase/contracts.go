@@ -1,0 +1,29 @@
+// Package usecase defines contracts for application business logic.
+package usecase
+
+import (
+	"context"
+
+	"github.com/rojakkurniawan/concertic-order-service/internal/entity"
+)
+
+type (
+	// Order defines business operations for ticket orders.
+	Order interface {
+		Create(ctx context.Context, userID string, input entity.OrderCreate) (entity.Order, error)
+		Get(ctx context.Context, userID, orderID string) (entity.Order, error)
+		Confirm(ctx context.Context, orderID string) (entity.Order, error)
+		ApplyReserved(ctx context.Context, stock entity.ReservedStock) error
+		ApplyRejected(ctx context.Context, orderID, reason string) error
+		ApplyReleased(ctx context.Context, orderID string) error
+		ApplyConsumed(ctx context.Context, orderID string) error
+		ExpireDue(ctx context.Context) error
+	}
+
+	// Stock publishes stock commands to the event service.
+	Stock interface {
+		Reserve(ctx context.Context, orderID string, items []entity.ReserveItem) error
+		Release(ctx context.Context, orderID string) error
+		Consume(ctx context.Context, orderID string) error
+	}
+)

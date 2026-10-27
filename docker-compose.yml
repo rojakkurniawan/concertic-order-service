@@ -1,0 +1,103 @@
+services:
+  db:
+    image: postgres:18.4-alpine
+    container_name: concertic-order-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: concertic_order
+      POSTGRES_USER: concertic
+      POSTGRES_PASSWORD: concertic
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  rabbitmq:
+    image: rabbitmq:4.3-management-alpine
+    container_name: concertic-order-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: concertic
+      RABBITMQ_DEFAULT_PASS: concertic
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test:
+        - CMD
+        - rabbitmq-diagnostics
+        - -q
+        - ping
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migration
+    container_name: concertic-order-migrate
+    restart: "no"
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgres://concertic:concertic@db:5432/concertic_order?sslmode=disable
+      GOOSE_MIGRATION_DIR: /app/migrations
+    command:
+      - up
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: app
+    image: concertic-order-service:local
+    container_name: concertic-order-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HTTP_PORT: "8082"
+      PG_URL: postgres://concertic:concertic@db:5432/concertic_order?sslmode=disable
+      PG_TIMEZONE: UTC
+      REDIS_AUTH_URL: redis://host.docker.internal:6379/0
+      RABBITMQ_URL: amqp://concertic:concertic@rabbitmq:5672/
+    ports:
+      - "8082:8082"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - /dev/null
+        - http://127.0.0.1:8082/readyz
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
