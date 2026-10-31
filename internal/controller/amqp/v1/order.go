@@ -2,6 +2,7 @@ package v1
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/rojakkurniawan/concertic-order-service/internal/controller/amqp/v1/request"
@@ -26,6 +27,9 @@ func (r *V1) reserved(ctx context.Context, body []byte) (Reply, error) {
 	}
 
 	if err := r.orders.ApplyReserved(ctx, entity.ReservedStock{OrderID: message.OrderID, Items: items}); err != nil {
+		if errors.Is(err, entity.ErrInvalidRequest) {
+			return Reply{}, malformed(err)
+		}
 		return Reply{}, fmt.Errorf("v1.Order.reserved: r.orders.ApplyReserved: %w", err)
 	}
 

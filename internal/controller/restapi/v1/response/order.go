@@ -11,13 +11,26 @@ type OrderResponse struct {
 	Data Order `json:"data"`
 } // @name v1.OrderResponse
 
+// OrderListResponse represents the paginated success envelope for order collections.
+type OrderListResponse struct {
+	Data []Order  `json:"data"`
+	Meta PageMeta `json:"meta"`
+} // @name v1.OrderListResponse
+
+// PageMeta contains pagination details for list endpoints.
+type PageMeta struct {
+	Page  int   `json:"page"  example:"1"`
+	Limit int   `json:"limit" example:"20"`
+	Total int64 `json:"total" example:"100"`
+} // @name v1.PageMeta
+
 // Order contains the order fields returned by the API.
 type Order struct {
 	ID            string     `json:"id"                       example:"7c9e6679-7425-40de-944b-e07fc1f90ae7"`
 	Status        string     `json:"status"                   example:"processing"`
 	PaymentMethod string     `json:"payment_method"           example:"qris"`
 	PaymentCode   *string    `json:"payment_code,omitempty"   example:"QRIS-7C9E6679"`
-	TotalPrice    *string    `json:"total_price,omitempty"    example:"300000.00"`
+	TotalPrice    *string    `json:"total_price,omitempty"    example:"300000"`
 	FailureReason *string    `json:"failure_reason,omitempty" example:"ticket not found"`
 	ExpiresAt     *time.Time `json:"expires_at,omitempty"     example:"2026-10-27T01:15:00Z"`
 	Items         []Item     `json:"items"`
@@ -31,8 +44,8 @@ type Item struct {
 	TicketID   string     `json:"ticket_id"            example:"6ba7b810-9dad-11d1-80b4-00c04fd430c8"`
 	TicketName *string    `json:"ticket_name,omitempty" example:"Regular"`
 	Quantity   int        `json:"quantity"             example:"2"`
-	Price      *string    `json:"price,omitempty"      example:"150000.00"`
-	Subtotal   *string    `json:"subtotal,omitempty"   example:"300000.00"`
+	Price      *string    `json:"price,omitempty"      example:"150000"`
+	Subtotal   *string    `json:"subtotal,omitempty"   example:"300000"`
 	ValidOn    *time.Time `json:"valid_on,omitempty"   example:"2026-11-20T00:00:00Z"`
 	Attendees  []Attendee `json:"attendees"`
 } // @name v1.OrderItem
@@ -107,4 +120,21 @@ func newOrder(order entity.Order) Order {
 // NewOrderResponse converts an order entity into an API response using UTC timestamps.
 func NewOrderResponse(order entity.Order) OrderResponse {
 	return OrderResponse{Data: newOrder(order)}
+}
+
+// NewOrderListResponse converts a paginated order list into an API response.
+func NewOrderListResponse(list entity.OrderList) OrderListResponse {
+	orders := make([]Order, 0, len(list.Items))
+	for _, order := range list.Items {
+		orders = append(orders, newOrder(order))
+	}
+
+	return OrderListResponse{
+		Data: orders,
+		Meta: PageMeta{
+			Page:  list.Page,
+			Limit: list.Limit,
+			Total: list.Total,
+		},
+	}
 }

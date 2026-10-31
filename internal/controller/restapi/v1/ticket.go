@@ -32,7 +32,7 @@ func (r *V1) getTicket(ctx *gin.Context) {
 }
 
 // @Summary     Verify issued ticket
-// @Description Admit an issued ticket once
+// @Description Admit an issued ticket once on its valid_on date
 // @ID          verify-issued-ticket
 // @Tags        Order
 // @Produce     json

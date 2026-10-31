@@ -29,6 +29,12 @@ func (r *V1) handleOrderError(ctx *gin.Context, err error, operation string) {
 		return
 	}
 
+	var ticketDate entity.TicketDateError
+	if errors.As(err, &ticketDate) {
+		errorResponse(ctx, http.StatusConflict, response.CodeTicketNotValidToday, ticketDate.Error())
+		return
+	}
+
 	if errors.Is(err, entity.ErrTicketVoided) {
 		errorResponse(ctx, http.StatusConflict, response.CodeTicketVoided, "ticket has been voided")
 		return

@@ -2,7 +2,7 @@
 CREATE TABLE orders (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL,
-    total_price NUMERIC(12, 2),
+    total_price NUMERIC(12, 0),
     payment_method VARCHAR(50),
     payment_code VARCHAR(100),
     status VARCHAR(50) NOT NULL DEFAULT 'processing',
@@ -22,8 +22,8 @@ CREATE TABLE order_items (
     ticket_id UUID NOT NULL,
     ticket_name VARCHAR(255),
     quantity INTEGER NOT NULL,
-    price NUMERIC(12, 2),
-    subtotal NUMERIC(12, 2),
+    price NUMERIC(12, 0),
+    subtotal NUMERIC(12, 0),
     valid_on TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT order_items_quantity_check CHECK (quantity > 0)

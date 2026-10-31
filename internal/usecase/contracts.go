@@ -11,6 +11,8 @@ type (
 	// Order defines business operations for ticket orders.
 	Order interface {
 		Create(ctx context.Context, userID string, input entity.OrderCreate) (entity.Order, error)
+		List(ctx context.Context, userID string, query entity.OrderListQuery) (entity.OrderList, error)
+		ListAll(ctx context.Context, query entity.OrderListQuery) (entity.OrderList, error)
 		Get(ctx context.Context, userID, orderID string) (entity.Order, error)
 		Confirm(ctx context.Context, orderID string) (entity.Order, error)
 		Refund(ctx context.Context, orderID string) (entity.Order, error)

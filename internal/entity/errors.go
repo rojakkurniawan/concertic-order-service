@@ -1,6 +1,9 @@
 package entity
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 var (
 	// ErrInvalidRequest indicates that the request does not contain a usable change.
@@ -23,6 +26,9 @@ var (
 
 	// ErrTicketVoided indicates that a refund cancelled the ticket.
 	ErrTicketVoided = errors.New("ticket has been voided")
+
+	// ErrTicketNotValidToday indicates that the ticket cannot be admitted on this date.
+	ErrTicketNotValidToday = errors.New("ticket is not valid today")
 
 	// ErrOrderNotPaid indicates that the order is not paid.
 	ErrOrderNotPaid = errors.New("order is not paid")
@@ -51,4 +57,21 @@ func (e InvalidRequestError) Unwrap() error {
 // InvalidRequest returns an ErrInvalidRequest annotated with a client-safe reason.
 func InvalidRequest(reason string) error {
 	return InvalidRequestError{Reason: reason}
+}
+
+// TicketDateError reports the calendar day on which a ticket can be admitted.
+type TicketDateError struct {
+	ValidOn time.Time
+}
+
+func (e TicketDateError) Error() string {
+	if e.ValidOn.IsZero() {
+		return ErrTicketNotValidToday.Error()
+	}
+
+	return "ticket is valid on " + e.ValidOn.UTC().Format(time.RFC3339)
+}
+
+func (e TicketDateError) Unwrap() error {
+	return ErrTicketNotValidToday
 }

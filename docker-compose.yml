@@ -76,6 +76,7 @@ services:
       PG_TIMEZONE: UTC
       REDIS_AUTH_URL: redis://host.docker.internal:6379/0
       RABBITMQ_URL: amqp://concertic:concertic@rabbitmq:5672/
+      EVENT_URL: http://host.docker.internal:8081
     ports:
       - "8082:8082"
     depends_on:

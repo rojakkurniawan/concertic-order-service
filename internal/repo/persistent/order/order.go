@@ -124,6 +124,81 @@ func (r *Repo) GetByID(ctx context.Context, id string) (entity.Order, error) {
 	return order, nil
 }
 
+// List returns one page of orders matching the filter, newest first.
+func (r *Repo) List(ctx context.Context, query repo.OrderListQuery) ([]entity.Order, int64, error) {
+	filters := sq.And{sq.Expr("deleted_at IS NULL")}
+	if query.UserID != "" {
+		filters = append(filters, sq.Eq{"user_id": query.UserID})
+	}
+	if query.Status != "" {
+		filters = append(filters, sq.Eq{"status": query.Status})
+	}
+
+	countQuery, countArgs, err := r.Builder.Select("COUNT(*)").From("orders").Where(filters).ToSql()
+	if err != nil {
+		return nil, 0, fmt.Errorf("order.Repo.List: count.ToSql: %w", err)
+	}
+
+	var total int64
+	if err := r.Pool.QueryRow(ctx, countQuery, countArgs...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("order.Repo.List: count.Scan: %w", err)
+	}
+
+	listQuery, listArgs, err := r.Builder.Select("id", "user_id", "total_price::text", "payment_method", "payment_code", "status", "failure_reason", "expires_at", "created_at", "updated_at").
+		From("orders").
+		Where(filters).
+		OrderBy("created_at DESC", "id DESC").
+		Limit(query.Limit).
+		Offset(query.Offset).
+		ToSql()
+	if err != nil {
+		return nil, 0, fmt.Errorf("order.Repo.List: list.ToSql: %w", err)
+	}
+
+	rows, err := r.Pool.Query(ctx, listQuery, listArgs...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("order.Repo.List: list.Query: %w", err)
+	}
+	defer rows.Close()
+
+	orders := make([]entity.Order, 0)
+	for rows.Next() {
+		var order entity.Order
+		if err := rows.Scan(
+			&order.ID,
+			&order.UserID,
+			&order.TotalPrice,
+			&order.PaymentMethod,
+			&order.PaymentCode,
+			&order.Status,
+			&order.FailureReason,
+			&order.ExpiresAt,
+			&order.CreatedAt,
+			&order.UpdatedAt,
+		); err != nil {
+			return nil, 0, fmt.Errorf("order.Repo.List: list.Scan: %w", err)
+		}
+
+		orders = append(orders, order)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, 0, fmt.Errorf("order.Repo.List: list.rows.Err: %w", err)
+	}
+	rows.Close()
+
+	for i := range orders {
+		items, err := r.listItems(ctx, orders[i].ID)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		orders[i].Items = items
+	}
+
+	return orders, total, nil
+}
+
 // MarkPending records the reserved ticket snapshot and opens the payment window.
 func (r *Repo) MarkPending(ctx context.Context, stock entity.ReservedStock, paymentCode string, expiresAt, at time.Time) error {
 	tx, err := r.Pool.Begin(ctx)
@@ -519,17 +594,20 @@ func (r *Repo) MarkTicketUsed(ctx context.Context, code string, at time.Time) (e
 	}
 	defer tx.Rollback(ctx)
 
-	query, args, err := r.Builder.Select("status").
-		From("issued_tickets").
-		Where(sq.Eq{"code": code}).
-		Suffix("FOR UPDATE").
+	query, args, err := r.Builder.Select("t.status", "i.valid_on").
+		From("issued_tickets t").
+		Join("order_attendees a ON a.id = t.order_attendee_id").
+		Join("order_items i ON i.id = a.order_item_id").
+		Where(sq.Eq{"t.code": code}).
+		Suffix("FOR UPDATE OF t").
 		ToSql()
 	if err != nil {
 		return entity.IssuedTicket{}, fmt.Errorf("order.Repo.MarkTicketUsed: status.ToSql: %w", err)
 	}
 
 	var status entity.IssuedTicketStatus
-	if err := tx.QueryRow(ctx, query, args...).Scan(&status); err != nil {
+	var validOn *time.Time
+	if err := tx.QueryRow(ctx, query, args...).Scan(&status, &validOn); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return entity.IssuedTicket{}, entity.ErrTicketNotFound
 		}
@@ -545,6 +623,15 @@ func (r *Repo) MarkTicketUsed(ctx context.Context, code string, at time.Time) (e
 	case entity.IssuedTicketStatusValid:
 	default:
 		return entity.IssuedTicket{}, entity.ErrTicketVoided
+	}
+
+	if validOn == nil || !sameUTCDate(*validOn, at) {
+		var admission time.Time
+		if validOn != nil {
+			admission = *validOn
+		}
+
+		return entity.IssuedTicket{}, entity.TicketDateError{ValidOn: admission}
 	}
 
 	query, args, err = r.Builder.Update("issued_tickets").
@@ -575,6 +662,13 @@ func (r *Repo) MarkTicketUsed(ctx context.Context, code string, at time.Time) (e
 	}
 
 	return ticket, nil
+}
+
+func sameUTCDate(left, right time.Time) bool {
+	left = left.UTC()
+	right = right.UTC()
+
+	return left.Year() == right.Year() && left.Month() == right.Month() && left.Day() == right.Day()
 }
 
 type ticketQueryer interface {

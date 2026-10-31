@@ -44,8 +44,8 @@ func initMetrics(cfg *config.Config) *metrics.Metrics {
 	return metrics.New()
 }
 
-func initUseCases(pg *postgres.Postgres, stock usecase.Stock) useCases {
-	return useCases{order: order.New(persistOrderRepo.New(pg), stock)}
+func initUseCases(pg *postgres.Postgres, stock usecase.Stock, eventURL string) useCases {
+	return useCases{order: order.New(persistOrderRepo.New(pg), stock, eventURL)}
 }
 
 func initServers(cfg *config.Config, pg *postgres.Postgres, redisClient *redis.Redis, rabbitClient *direct.Connection, uc useCases, jwtManager *jwt.Manager, sessionRepo repo.SessionRepo, m *metrics.Metrics, l logger.Interface) servers {
@@ -138,7 +138,7 @@ func Run(cfg *config.Config) {
 	defer stockClient.Shutdown()
 
 	m := initMetrics(cfg)
-	uc := initUseCases(pg, amqpctrl.NewStock(stockClient))
+	uc := initUseCases(pg, amqpctrl.NewStock(stockClient), cfg.Event.URL)
 
 	expiryCtx, stopExpiry := context.WithCancel(context.Background())
 	defer stopExpiry()

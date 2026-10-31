@@ -115,6 +115,22 @@ type OrderAttendee struct {
 	TicketStatus *IssuedTicketStatus
 }
 
+// OrderListQuery filters a page of orders.
+type OrderListQuery struct {
+	UserID string
+	Status OrderStatus
+	Page   int
+	Limit  int
+}
+
+// OrderList is one page of orders.
+type OrderList struct {
+	Items []Order
+	Page  int
+	Limit int
+	Total int64
+}
+
 // OrderCreate is the buyer checkout input.
 type OrderCreate struct {
 	PaymentMethod string

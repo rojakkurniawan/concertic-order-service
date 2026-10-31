@@ -69,6 +69,82 @@ func (r *V1) createOrder(ctx *gin.Context) {
 	ctx.JSON(http.StatusAccepted, response.NewOrderResponse(order))
 }
 
+// @Summary     List orders
+// @Description List orders owned by the authenticated buyer
+// @ID          list-orders
+// @Tags        Order
+// @Produce     json
+// @Param       status query string false "Order status"
+// @Param       page   query int    false "Page number"
+// @Param       limit  query int    false "Page size"
+// @Success     200 {object} response.OrderListResponse
+// @Failure     400 {object} response.Error
+// @Failure     401 {object} response.Error
+// @Failure     403 {object} response.Error
+// @Failure     500 {object} response.Error
+// @Security    BearerAuth
+// @Router      /orders [get]
+func (r *V1) listOrders(ctx *gin.Context) {
+	identity, exists := middleware.GetIdentity(ctx)
+	if !exists {
+		errorResponse(ctx, http.StatusUnauthorized, response.CodeUnauthorized, "unauthorized")
+		return
+	}
+
+	var query request.ListOrders
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		errorResponse(ctx, http.StatusBadRequest, response.CodeInvalidRequest, "invalid query parameters")
+		return
+	}
+
+	list, err := r.order.List(ctx.Request.Context(), identity.UserID, entity.OrderListQuery{
+		Status: entity.OrderStatus(query.Status),
+		Page:   query.Page,
+		Limit:  query.Limit,
+	})
+	if err != nil {
+		r.handleOrderError(ctx, err, "v1.V1.listOrders: r.order.List")
+		return
+	}
+
+	ctx.JSON(http.StatusOK, response.NewOrderListResponse(list))
+}
+
+// @Summary     List admin orders
+// @Description List orders for an admin
+// @ID          list-admin-orders
+// @Tags        Order
+// @Produce     json
+// @Param       status query string false "Order status"
+// @Param       page   query int    false "Page number"
+// @Param       limit  query int    false "Page size"
+// @Success     200 {object} response.OrderListResponse
+// @Failure     400 {object} response.Error
+// @Failure     401 {object} response.Error
+// @Failure     403 {object} response.Error
+// @Failure     500 {object} response.Error
+// @Security    BearerAuth
+// @Router      /admin/orders [get]
+func (r *V1) listAdminOrders(ctx *gin.Context) {
+	var query request.ListOrders
+	if err := ctx.ShouldBindQuery(&query); err != nil {
+		errorResponse(ctx, http.StatusBadRequest, response.CodeInvalidRequest, "invalid query parameters")
+		return
+	}
+
+	list, err := r.order.ListAll(ctx.Request.Context(), entity.OrderListQuery{
+		Status: entity.OrderStatus(query.Status),
+		Page:   query.Page,
+		Limit:  query.Limit,
+	})
+	if err != nil {
+		r.handleOrderError(ctx, err, "v1.V1.listAdminOrders: r.order.ListAll")
+		return
+	}
+
+	ctx.JSON(http.StatusOK, response.NewOrderListResponse(list))
+}
+
 // @Summary     Get order
 // @Description Get an order owned by the authenticated buyer
 // @ID          get-order

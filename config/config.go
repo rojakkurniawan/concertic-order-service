@@ -15,6 +15,7 @@ type (
 		PG       pg
 		Redis    redis
 		RabbitMQ rabbitmq
+		Event    event
 		JWT      jwt
 		Metrics  metrics
 		Swagger  swagger
@@ -46,6 +47,10 @@ type (
 
 	rabbitmq struct {
 		URL string `env:"RABBITMQ_URL,required"`
+	}
+
+	event struct {
+		URL string `env:"EVENT_URL" envDefault:"http://localhost:8081"`
 	}
 
 	jwt struct {

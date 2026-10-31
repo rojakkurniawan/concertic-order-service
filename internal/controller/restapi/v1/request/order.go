@@ -1,5 +1,12 @@
 package request
 
+// ListOrders filters a page of orders.
+type ListOrders struct {
+	Status string `form:"status" binding:"omitempty,oneof=processing pending confirming paid cancelled expired refunding refunded" example:"pending"`
+	Page   int    `form:"page"   binding:"omitempty,gte=1"                                                                         example:"1"`
+	Limit  int    `form:"limit"  binding:"omitempty,gte=1,lte=100"                                                                 example:"20"`
+} // @name v1.ListOrders
+
 // CreateOrder contains the checkout submitted by a buyer.
 type CreateOrder struct {
 	PaymentMethod string            `json:"payment_method" binding:"required,oneof=qris" example:"qris"`
