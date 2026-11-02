@@ -40,6 +40,15 @@ func (s *Stock) Reserve(ctx context.Context, orderID string, items []entity.Rese
 	return nil
 }
 
+// ScheduleRelease publishes a release that becomes due after the payment window.
+func (s *Stock) ScheduleRelease(ctx context.Context, orderID string) error {
+	if err := s.messages.Publish(ctx, v1.QueueReleaseDelay, response.Order{OrderID: orderID}); err != nil {
+		return fmt.Errorf("amqp.Stock.ScheduleRelease: %w", err)
+	}
+
+	return nil
+}
+
 // Release publishes a stock.release command.
 func (s *Stock) Release(ctx context.Context, orderID string) error {
 	if err := s.messages.Publish(ctx, v1.QueueRelease, response.Order{OrderID: orderID}); err != nil {

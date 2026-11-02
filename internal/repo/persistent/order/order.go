@@ -454,43 +454,6 @@ func (r *Repo) MarkExpired(ctx context.Context, orderID string, at time.Time) er
 	return entity.ErrOrderNotPending
 }
 
-// ListDuePending returns pending orders whose payment window has elapsed.
-func (r *Repo) ListDuePending(ctx context.Context, now time.Time, limit int) ([]string, error) {
-	query, args, err := r.Builder.Select("id").
-		From("orders").
-		Where(sq.Eq{"status": entity.OrderStatusPending}).
-		Where(sq.Expr("expires_at <= ?", now.UTC())).
-		Where(sq.Expr("deleted_at IS NULL")).
-		OrderBy("expires_at ASC").
-		Limit(uint64(limit)).
-		ToSql()
-	if err != nil {
-		return nil, fmt.Errorf("order.Repo.ListDuePending: ToSql: %w", err)
-	}
-
-	rows, err := r.Pool.Query(ctx, query, args...)
-	if err != nil {
-		return nil, fmt.Errorf("order.Repo.ListDuePending: Query: %w", err)
-	}
-	defer rows.Close()
-
-	ids := make([]string, 0)
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("order.Repo.ListDuePending: Scan: %w", err)
-		}
-
-		ids = append(ids, id)
-	}
-
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("order.Repo.ListDuePending: rows.Err: %w", err)
-	}
-
-	return ids, nil
-}
-
 // ClaimRefund moves a paid order with no admitted ticket to refunding and voids its tickets.
 // An order that is already refunding or refunded is returned unchanged.
 func (r *Repo) ClaimRefund(ctx context.Context, orderID string, now time.Time) (entity.OrderStatus, error) {

@@ -29,10 +29,10 @@ type Order struct {
 	ID            string     `json:"id"                       example:"7c9e6679-7425-40de-944b-e07fc1f90ae7"`
 	Status        string     `json:"status"                   example:"processing"`
 	PaymentMethod string     `json:"payment_method"           example:"qris"`
-	PaymentCode   *string    `json:"payment_code,omitempty"   example:"QRIS-7C9E6679"`
-	TotalPrice    *string    `json:"total_price,omitempty"    example:"300000"`
-	FailureReason *string    `json:"failure_reason,omitempty" example:"ticket not found"`
-	ExpiresAt     *time.Time `json:"expires_at,omitempty"     example:"2026-10-27T01:15:00Z"`
+	PaymentCode   *string    `json:"payment_code"   example:"QRIS-7C9E6679"`
+	TotalPrice    *string    `json:"total_price"    example:"300000"`
+	FailureReason *string    `json:"failure_reason" example:"ticket not found"`
+	ExpiresAt     *time.Time `json:"expires_at"     example:"2026-10-27T01:15:00Z"`
 	Items         []Item     `json:"items"`
 	CreatedAt     time.Time  `json:"created_at"               example:"2026-10-27T01:00:00Z"`
 	UpdatedAt     time.Time  `json:"updated_at"               example:"2026-10-27T01:00:00Z"`
@@ -42,11 +42,11 @@ type Order struct {
 type Item struct {
 	EventID    string     `json:"event_id"             example:"550e8400-e29b-41d4-a716-446655440000"`
 	TicketID   string     `json:"ticket_id"            example:"6ba7b810-9dad-11d1-80b4-00c04fd430c8"`
-	TicketName *string    `json:"ticket_name,omitempty" example:"Regular"`
-	Quantity   int        `json:"quantity"             example:"2"`
-	Price      *string    `json:"price,omitempty"      example:"150000"`
-	Subtotal   *string    `json:"subtotal,omitempty"   example:"300000"`
-	ValidOn    *time.Time `json:"valid_on,omitempty"   example:"2026-11-20T00:00:00Z"`
+	TicketName *string    `json:"ticket_name" example:"Regular"`
+	Quantity   int        `json:"quantity"    example:"2"`
+	Price      *string    `json:"price"       example:"150000"`
+	Subtotal   *string    `json:"subtotal"    example:"300000"`
+	ValidOn    *time.Time `json:"valid_on"    example:"2026-11-20T00:00:00Z"`
 	Attendees  []Attendee `json:"attendees"`
 } // @name v1.OrderItem
 
@@ -54,9 +54,9 @@ type Item struct {
 type Attendee struct {
 	Name   string  `json:"name"             example:"Sari Wulandari"`
 	Email  string  `json:"email"            example:"sari@example.com"`
-	Phone  *string `json:"phone,omitempty"  example:"081234567890"`
-	Code   *string `json:"code,omitempty"   example:"K7M2Q9HX4P"`
-	Status *string `json:"status,omitempty" example:"valid"`
+	Phone  *string `json:"phone"  example:"081234567890"`
+	Code   *string `json:"code"   example:"K7M2Q9HX4P"`
+	Status *string `json:"status" example:"valid"`
 } // @name v1.OrderAttendee
 
 func newOrder(order entity.Order) Order {

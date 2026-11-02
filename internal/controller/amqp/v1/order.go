@@ -49,6 +49,19 @@ func (r *V1) rejected(ctx context.Context, body []byte) (Reply, error) {
 	return Reply{}, nil
 }
 
+func (r *V1) releaseDue(ctx context.Context, body []byte) (Reply, error) {
+	var message request.ReleaseDue
+	if err := decode(body, &message); err != nil {
+		return Reply{}, fmt.Errorf("v1.Order.releaseDue: json.Unmarshal: %w", err)
+	}
+
+	if err := r.orders.ReleaseDue(ctx, message.OrderID); err != nil {
+		return Reply{}, fmt.Errorf("v1.Order.releaseDue: r.orders.ReleaseDue: %w", err)
+	}
+
+	return Reply{}, nil
+}
+
 func (r *V1) released(ctx context.Context, body []byte) (Reply, error) {
 	var message request.Released
 	if err := decode(body, &message); err != nil {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,33 +18,28 @@ import (
 const (
 	_minQuantity   = 1
 	_maxQuantity   = 10
-	_paymentWindow = 5 * time.Minute
 	_defaultPage   = 1
 	_defaultLimit  = 20
 	_maxLimit      = 100
-	_releaseRetry  = 2 * time.Minute
-	_expireBatch   = 50
 	_paymentMethod = "qris"
 )
 
 // UseCase implements order operations.
 type UseCase struct {
-	orders    repo.OrderRepo
-	stock     usecase.Stock
-	eventURL  string
-	http      *httpclient.Client
-	mu        sync.Mutex
-	releasing map[string]time.Time
+	orders repo.OrderRepo
+	stock  usecase.Stock
+	http   *httpclient.Client
 }
 
 // New creates an order use case.
 func New(orders repo.OrderRepo, stock usecase.Stock, eventURL string) usecase.Order {
 	return &UseCase{
-		orders:    orders,
-		stock:     stock,
-		eventURL:  strings.TrimRight(strings.TrimSpace(eventURL), "/"),
-		http:      httpclient.New(5 * time.Second),
-		releasing: make(map[string]time.Time),
+		orders: orders,
+		stock:  stock,
+		http: httpclient.New(
+			httpclient.BaseURL(eventURL),
+			httpclient.Timeout(5*time.Second),
+		),
 	}
 }
 
@@ -177,7 +171,6 @@ func (uc *UseCase) Confirm(ctx context.Context, orderID string) (entity.Order, e
 	}
 
 	if status != entity.OrderStatusPaid {
-		uc.forgetRelease(orderID)
 		if err := uc.stock.Consume(ctx, orderID); err != nil {
 			return entity.Order{}, fmt.Errorf("order.UseCase.Confirm: uc.stock.Consume: %w", err)
 		}
@@ -241,8 +234,12 @@ func (uc *UseCase) ApplyReserved(ctx context.Context, stock entity.ReservedStock
 	now := time.Now().UTC()
 	code := paymentCode(stock.OrderID)
 
-	if err := uc.orders.MarkPending(ctx, stock, code, now.Add(_paymentWindow), now); err != nil {
+	if err := uc.orders.MarkPending(ctx, stock, code, now.Add(entity.PaymentWindow), now); err != nil {
 		return fmt.Errorf("order.UseCase.ApplyReserved: uc.orders.MarkPending: %w", err)
+	}
+
+	if err := uc.stock.ScheduleRelease(ctx, stock.OrderID); err != nil {
+		return fmt.Errorf("order.UseCase.ApplyReserved: uc.stock.ScheduleRelease: %w", err)
 	}
 
 	return nil
@@ -297,8 +294,6 @@ func (uc *UseCase) ApplyRefunded(ctx context.Context, orderID string) error {
 // ApplyReleased marks an unpaid order expired after its stock was released.
 func (uc *UseCase) ApplyReleased(ctx context.Context, orderID string) error {
 	orderID = strings.TrimSpace(orderID)
-	uc.forgetRelease(orderID)
-
 	if err := uuid.Validate(orderID); err != nil {
 		return entity.InvalidRequest("order_id must be a valid UUID")
 	}
@@ -310,46 +305,27 @@ func (uc *UseCase) ApplyReleased(ctx context.Context, orderID string) error {
 	return nil
 }
 
-// ExpireDue asks the event service to release stock for pending orders past expires_at.
-func (uc *UseCase) ExpireDue(ctx context.Context) error {
-	now := time.Now().UTC()
-	ids, err := uc.orders.ListDuePending(ctx, now, _expireBatch)
+// ReleaseDue asks the event service to release stock when the payment window has elapsed and the order is still pending.
+func (uc *UseCase) ReleaseDue(ctx context.Context, orderID string) error {
+	orderID = strings.TrimSpace(orderID)
+	if err := uuid.Validate(orderID); err != nil {
+		return entity.InvalidRequest("order_id must be a valid UUID")
+	}
+
+	order, err := uc.orders.GetByID(ctx, orderID)
 	if err != nil {
-		return fmt.Errorf("order.UseCase.ExpireDue: uc.orders.ListDuePending: %w", err)
+		return err
 	}
 
-	var releaseErr error
-	for _, id := range ids {
-		if !uc.claimRelease(id, now) {
-			continue
-		}
-
-		if err := uc.stock.Release(ctx, id); err != nil {
-			uc.forgetRelease(id)
-			releaseErr = errors.Join(releaseErr, err)
-		}
+	if order.Status != entity.OrderStatusPending {
+		return nil
 	}
 
-	return releaseErr
-}
-
-func (uc *UseCase) claimRelease(orderID string, now time.Time) bool {
-	uc.mu.Lock()
-	defer uc.mu.Unlock()
-
-	if sent, ok := uc.releasing[orderID]; ok && now.Sub(sent) < _releaseRetry {
-		return false
+	if err := uc.stock.Release(ctx, orderID); err != nil {
+		return fmt.Errorf("order.UseCase.ReleaseDue: uc.stock.Release: %w", err)
 	}
 
-	uc.releasing[orderID] = now
-
-	return true
-}
-
-func (uc *UseCase) forgetRelease(orderID string) {
-	uc.mu.Lock()
-	delete(uc.releasing, orderID)
-	uc.mu.Unlock()
+	return nil
 }
 
 func (uc *UseCase) normalizeItems(ctx context.Context, input []entity.OrderItemCreate) ([]entity.OrderItem, []entity.ReserveItem, error) {
@@ -426,7 +402,7 @@ func (uc *UseCase) bundleAmount(ctx context.Context, eventID, ticketID string) (
 		} `json:"data"`
 	}
 
-	endpoint := uc.eventURL + "/v1/events/" + eventID + "/tickets/" + ticketID
+	endpoint := "/v1/events/" + eventID + "/tickets/" + ticketID
 	if err := uc.http.GetJSON(ctx, endpoint, &body); err != nil {
 		if errors.Is(err, httpclient.ErrNotFound) {
 			return 0, entity.InvalidRequest("ticket not found")

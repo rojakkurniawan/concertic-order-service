@@ -18,6 +18,10 @@ const (
 	QueueRejected = "stock.rejected"
 	// QueueRelease is the stock.release command queue.
 	QueueRelease = "stock.release"
+	// QueueReleaseDelay holds a release until the payment window elapses.
+	QueueReleaseDelay = "stock.release.delay"
+	// QueueReleaseDue receives a release after the payment window elapses.
+	QueueReleaseDue = "stock.release.due"
 	// QueueReleased is the stock.released reply queue.
 	QueueReleased = "stock.released"
 	// QueueConsume is the stock.consume command queue.
@@ -44,11 +48,12 @@ func NewRoutes(orders usecase.Order) map[string]Handler {
 	r := &V1{orders: orders}
 
 	return map[string]Handler{
-		QueueReserved: r.reserved,
-		QueueRejected: r.rejected,
-		QueueReleased: r.released,
-		QueueConsumed: r.consumed,
-		QueueRefunded: r.refunded,
+		QueueReserved:   r.reserved,
+		QueueRejected:   r.rejected,
+		QueueReleaseDue: r.releaseDue,
+		QueueReleased:   r.released,
+		QueueConsumed:   r.consumed,
+		QueueRefunded:   r.refunded,
 	}
 }
 
@@ -59,6 +64,7 @@ func Queues() []string {
 		QueueReserved,
 		QueueRejected,
 		QueueRelease,
+		QueueReleaseDue,
 		QueueReleased,
 		QueueConsume,
 		QueueConsumed,

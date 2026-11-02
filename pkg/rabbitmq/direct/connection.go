@@ -105,6 +105,48 @@ func (c *Connection) OpenChannel() error {
 	return nil
 }
 
+// QueueArgs configures optional behavior for one durable queue.
+type QueueArgs struct {
+	MessageTTL           time.Duration
+	DeadLetterExchange   string
+	DeadLetterRoutingKey string
+}
+
+// DeclareQueue declares one durable queue and binds it to a direct exchange.
+func (c *Connection) DeclareQueue(exchange, queue, routingKey string, args QueueArgs) error {
+	if _, err := c.Channel.QueueDeclare(queue, true, false, false, false, queueTable(args)); err != nil {
+		return fmt.Errorf("direct.Connection.DeclareQueue: QueueDeclare %s: %w", queue, err)
+	}
+
+	if err := c.Channel.QueueBind(queue, routingKey, exchange, false, nil); err != nil {
+		return fmt.Errorf("direct.Connection.DeclareQueue: QueueBind %s: %w", queue, err)
+	}
+
+	return nil
+}
+
+func queueTable(args QueueArgs) amqp.Table {
+	table := amqp.Table{}
+
+	if args.MessageTTL > 0 {
+		table["x-message-ttl"] = args.MessageTTL.Milliseconds()
+	}
+
+	if args.DeadLetterExchange != "" {
+		table["x-dead-letter-exchange"] = args.DeadLetterExchange
+	}
+
+	if args.DeadLetterRoutingKey != "" {
+		table["x-dead-letter-routing-key"] = args.DeadLetterRoutingKey
+	}
+
+	if len(table) == 0 {
+		return nil
+	}
+
+	return table
+}
+
 // DeclareDirect declares a durable direct exchange and binds each queue to the same routing key.
 func (c *Connection) DeclareDirect(exchange string, queues []string) error {
 	if err := c.Channel.ExchangeDeclare(exchange, amqp.ExchangeDirect, true, false, false, false, nil); err != nil {

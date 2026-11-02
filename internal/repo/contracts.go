@@ -25,7 +25,6 @@ type (
 		MarkCancelled(ctx context.Context, orderID, reason string, at time.Time) error
 		MarkPaid(ctx context.Context, orderID string, at time.Time) error
 		MarkExpired(ctx context.Context, orderID string, at time.Time) error
-		ListDuePending(ctx context.Context, now time.Time, limit int) ([]string, error)
 		ClaimRefund(ctx context.Context, orderID string, now time.Time) (entity.OrderStatus, error)
 		MarkRefunded(ctx context.Context, orderID string, at time.Time) error
 		GetTicketByCode(ctx context.Context, code string) (entity.IssuedTicket, error)

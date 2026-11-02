@@ -23,12 +23,13 @@ type (
 		ApplyRejected(ctx context.Context, orderID, reason string) error
 		ApplyReleased(ctx context.Context, orderID string) error
 		ApplyConsumed(ctx context.Context, orderID string) error
-		ExpireDue(ctx context.Context) error
+		ReleaseDue(ctx context.Context, orderID string) error
 	}
 
 	// Stock publishes stock commands to the event service.
 	Stock interface {
 		Reserve(ctx context.Context, orderID string, items []entity.ReserveItem) error
+		ScheduleRelease(ctx context.Context, orderID string) error
 		Release(ctx context.Context, orderID string) error
 		Consume(ctx context.Context, orderID string) error
 		Refund(ctx context.Context, orderID string) error

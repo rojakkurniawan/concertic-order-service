@@ -55,6 +55,22 @@ func New(url, exchange string, l logger.Interface, opts ...Option) (*Client, err
 	return c, nil
 }
 
+// DeclareQueue declares one durable queue on the client's exchange.
+func (c *Client) DeclareQueue(queue, routingKey string, args direct.QueueArgs) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if routingKey == "" {
+		routingKey = queue
+	}
+
+	if err := c.conn.DeclareQueue(c.exchange, queue, routingKey, args); err != nil {
+		return fmt.Errorf("direct.Client.DeclareQueue: %w", err)
+	}
+
+	return nil
+}
+
 // Publish sends one persistent JSON message. The routing key is chosen by the caller.
 func (c *Client) Publish(ctx context.Context, routingKey string, payload any) error {
 	c.mu.Lock()

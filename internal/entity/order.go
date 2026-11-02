@@ -31,6 +31,9 @@ const (
 	OrderStatusRefunded OrderStatus = "refunded"
 )
 
+// PaymentWindow is how long a pending order can be paid before its stock is released.
+const PaymentWindow = 5 * time.Minute
+
 // Valid reports whether the status is supported by the application.
 func (s OrderStatus) Valid() bool {
 	switch s {

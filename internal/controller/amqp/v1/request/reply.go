@@ -23,6 +23,11 @@ type Rejected struct {
 	Reason  string `json:"reason"`
 }
 
+// ReleaseDue is the message delivered after the payment window elapses.
+type ReleaseDue struct {
+	OrderID string `json:"order_id"`
+}
+
 // Released is the stock.released reply.
 type Released struct {
 	OrderID string `json:"order_id"`

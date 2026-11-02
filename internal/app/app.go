@@ -1,12 +1,10 @@
 package app
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/rojakkurniawan/concertic-order-service/config"
 	amqpctrl "github.com/rojakkurniawan/concertic-order-service/internal/controller/amqp"
@@ -139,37 +137,15 @@ func Run(cfg *config.Config) {
 
 	m := initMetrics(cfg)
 	uc := initUseCases(pg, amqpctrl.NewStock(stockClient), cfg.Event.URL)
-
-	expiryCtx, stopExpiry := context.WithCancel(context.Background())
-	defer stopExpiry()
-	go runExpiry(expiryCtx, uc.order, l)
-
 	s := initServers(cfg, pg, redisClient, rabbitClient, uc, jwtManager, sessionRepo, m, l)
+
+	if err := amqpctrl.DeclareReleaseDelay(stockClient); err != nil {
+		l.Fatal(fmt.Errorf("app.Run: amqpctrl.DeclareReleaseDelay: %w", err))
+	}
 
 	s.startServers()
 
 	l.Info("app.Run: %s version %s started", cfg.App.Name, cfg.App.Version)
 
 	s.waitForShutdown(l)
-	stopExpiry()
-}
-
-func runExpiry(ctx context.Context, orders usecase.Order, l logger.Interface) {
-	const interval = 30 * time.Second
-
-	timer := time.NewTimer(0)
-	defer timer.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-timer.C:
-			if err := orders.ExpireDue(ctx); err != nil && ctx.Err() == nil {
-				l.Error(fmt.Errorf("app.runExpiry: orders.ExpireDue: %w", err))
-			}
-
-			timer.Reset(interval)
-		}
-	}
 }
