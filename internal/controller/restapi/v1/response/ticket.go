@@ -13,7 +13,7 @@ type TicketResponse struct {
 
 // Ticket is an issued ticket shown to an admin.
 type Ticket struct {
-	Code          string     `json:"code"                    example:"K7M2Q9HX4P"`
+	Code          string     `json:"code"                    example:"K7M2Q9HX4PN3"`
 	Status        string     `json:"status"                  example:"valid"`
 	OrderID       string     `json:"order_id"                example:"7c9e6679-7425-40de-944b-e07fc1f90ae7"`
 	EventID       string     `json:"event_id"                example:"550e8400-e29b-41d4-a716-446655440000"`

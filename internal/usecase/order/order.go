@@ -514,9 +514,6 @@ func normalizeReservedPrice(raw string) (string, error) {
 
 func paymentCode(orderID string) string {
 	compact := strings.ToUpper(strings.ReplaceAll(orderID, "-", ""))
-	if len(compact) > 8 {
-		compact = compact[:8]
-	}
 
 	return "QRIS-" + compact
 }

@@ -55,7 +55,7 @@ CREATE INDEX order_attendees_order_item_id_idx
 CREATE TABLE issued_tickets (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_attendee_id UUID NOT NULL UNIQUE REFERENCES order_attendees (id),
-    code VARCHAR(10) NOT NULL UNIQUE,
+    code VARCHAR(12) NOT NULL UNIQUE,
     status VARCHAR(50) NOT NULL DEFAULT 'valid',
     used_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

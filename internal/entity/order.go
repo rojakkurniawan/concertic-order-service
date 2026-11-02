@@ -74,7 +74,7 @@ type OrderItem struct {
 
 const (
 	// TicketCodeLength is the number of characters in an issued ticket code.
-	TicketCodeLength = 10
+	TicketCodeLength = 12
 
 	// TicketCodeAlphabet is the character set used for issued ticket codes.
 	TicketCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
