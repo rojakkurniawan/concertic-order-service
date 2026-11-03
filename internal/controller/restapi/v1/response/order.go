@@ -26,22 +26,22 @@ type PageMeta struct {
 
 // Order contains the order fields returned by the API.
 type Order struct {
-	ID            string     `json:"id"                       example:"7c9e6679-7425-40de-944b-e07fc1f90ae7"`
-	Status        string     `json:"status"                   example:"processing"`
-	PaymentMethod string     `json:"payment_method"           example:"qris"`
+	ID            string     `json:"id"             example:"7c9e6679-7425-40de-944b-e07fc1f90ae7"`
+	Status        string     `json:"status"         example:"processing"`
+	PaymentMethod string     `json:"payment_method" example:"qris"`
 	PaymentCode   *string    `json:"payment_code"   example:"QRIS-7C9E6679742540DE944BE07FC1F90AE7"`
 	TotalPrice    *string    `json:"total_price"    example:"300000"`
 	FailureReason *string    `json:"failure_reason" example:"ticket not found"`
 	ExpiresAt     *time.Time `json:"expires_at"     example:"2026-10-27T01:15:00Z"`
 	Items         []Item     `json:"items"`
-	CreatedAt     time.Time  `json:"created_at"               example:"2026-10-27T01:00:00Z"`
-	UpdatedAt     time.Time  `json:"updated_at"               example:"2026-10-27T01:00:00Z"`
+	CreatedAt     time.Time  `json:"created_at"     example:"2026-10-27T01:00:00Z"`
+	UpdatedAt     time.Time  `json:"updated_at"     example:"2026-10-27T01:00:00Z"`
 } // @name v1.Order
 
 // Item is one ticket line returned by the API.
 type Item struct {
-	EventID    string     `json:"event_id"             example:"550e8400-e29b-41d4-a716-446655440000"`
-	TicketID   string     `json:"ticket_id"            example:"6ba7b810-9dad-11d1-80b4-00c04fd430c8"`
+	EventID    string     `json:"event_id"    example:"550e8400-e29b-41d4-a716-446655440000"`
+	TicketID   string     `json:"ticket_id"   example:"6ba7b810-9dad-11d1-80b4-00c04fd430c8"`
 	TicketName *string    `json:"ticket_name" example:"Regular"`
 	Quantity   int        `json:"quantity"    example:"2"`
 	Price      *string    `json:"price"       example:"150000"`
@@ -52,8 +52,8 @@ type Item struct {
 
 // Attendee is one person on a ticket line.
 type Attendee struct {
-	Name   string  `json:"name"             example:"Sari Wulandari"`
-	Email  string  `json:"email"            example:"sari@example.com"`
+	Name   string  `json:"name"   example:"Sari Wulandari"`
+	Email  string  `json:"email"  example:"sari@example.com"`
 	Phone  *string `json:"phone"  example:"081234567890"`
 	Code   *string `json:"code"   example:"K7M2Q9HX4PN3"`
 	Status *string `json:"status" example:"valid"`

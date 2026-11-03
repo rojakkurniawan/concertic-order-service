@@ -37,13 +37,13 @@ type (
 
 	pg struct {
 		URL      string `env:"PG_URL,required"`
-		PoolMax  int    `env:"PG_POOL_MAX" envDefault:"5"`
-		Timezone string `env:"PG_TIMEZONE" envDefault:"UTC"`
+		PoolMax  int    `env:"PG_POOL_MAX"     envDefault:"5"`
+		Timezone string `env:"PG_TIMEZONE"     envDefault:"UTC"`
 	}
 
 	redis struct {
 		URL     string `env:"REDIS_AUTH_URL,required"`
-		PoolMax int    `env:"REDIS_POOL_MAX" envDefault:"10"`
+		PoolMax int    `env:"REDIS_POOL_MAX"          envDefault:"10"`
 	}
 
 	rabbitmq struct {
