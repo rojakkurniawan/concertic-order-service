@@ -36,8 +36,8 @@ func (r *Repo) Store(ctx context.Context, order *entity.Order) error {
 	defer tx.Rollback(ctx)
 
 	query, args, err := r.Builder.Insert("orders").
-		Columns("id", "user_id", "payment_method", "status", "created_at", "updated_at").
-		Values(order.ID, order.UserID, order.PaymentMethod, order.Status, order.CreatedAt, order.UpdatedAt).
+		Columns("id", "user_id", "user_email", "payment_method", "status", "created_at", "updated_at").
+		Values(order.ID, order.UserID, order.UserEmail, order.PaymentMethod, order.Status, order.CreatedAt, order.UpdatedAt).
 		ToSql()
 	if err != nil {
 		return fmt.Errorf("order.Repo.Store: orders.ToSql: %w", err)
@@ -84,7 +84,7 @@ func (r *Repo) Store(ctx context.Context, order *entity.Order) error {
 
 // GetByID returns an order with its items and attendees.
 func (r *Repo) GetByID(ctx context.Context, id string) (entity.Order, error) {
-	query, args, err := r.Builder.Select("id", "user_id", "total_price::text", "payment_method", "payment_code", "status", "failure_reason", "expires_at", "created_at", "updated_at").
+	query, args, err := r.Builder.Select("id", "user_id", "user_email", "total_price::text", "payment_method", "payment_code", "status", "failure_reason", "expires_at", "created_at", "updated_at").
 		From("orders").
 		Where(sq.Eq{"id": id}).
 		Where(sq.Expr("deleted_at IS NULL")).
@@ -97,6 +97,7 @@ func (r *Repo) GetByID(ctx context.Context, id string) (entity.Order, error) {
 	err = r.Pool.QueryRow(ctx, query, args...).Scan(
 		&order.ID,
 		&order.UserID,
+		&order.UserEmail,
 		&order.TotalPrice,
 		&order.PaymentMethod,
 		&order.PaymentCode,
@@ -144,7 +145,7 @@ func (r *Repo) List(ctx context.Context, query repo.OrderListQuery) ([]entity.Or
 		return nil, 0, fmt.Errorf("order.Repo.List: count.Scan: %w", err)
 	}
 
-	listQuery, listArgs, err := r.Builder.Select("id", "user_id", "total_price::text", "payment_method", "payment_code", "status", "failure_reason", "expires_at", "created_at", "updated_at").
+	listQuery, listArgs, err := r.Builder.Select("id", "user_id", "user_email", "total_price::text", "payment_method", "payment_code", "status", "failure_reason", "expires_at", "created_at", "updated_at").
 		From("orders").
 		Where(filters).
 		OrderBy("created_at DESC", "id DESC").
@@ -167,6 +168,7 @@ func (r *Repo) List(ctx context.Context, query repo.OrderListQuery) ([]entity.Or
 		if err := rows.Scan(
 			&order.ID,
 			&order.UserID,
+			&order.UserEmail,
 			&order.TotalPrice,
 			&order.PaymentMethod,
 			&order.PaymentCode,
@@ -223,6 +225,7 @@ func (r *Repo) MarkPending(ctx context.Context, stock entity.ReservedStock, paym
 	for _, item := range stock.Items {
 		query, args, err := r.Builder.Update("order_items").
 			Set("ticket_name", item.TicketName).
+			Set("event_name", item.EventName).
 			Set("price", item.Price).
 			Set("subtotal", sq.Expr("?::numeric * quantity", item.Price)).
 			Set("valid_on", item.ValidOn.UTC()).
@@ -454,91 +457,6 @@ func (r *Repo) MarkExpired(ctx context.Context, orderID string, at time.Time) er
 	return entity.ErrOrderNotPending
 }
 
-// ClaimRefund moves a paid order with no admitted ticket to refunding and voids its tickets.
-// An order that is already refunding or refunded is returned unchanged.
-func (r *Repo) ClaimRefund(ctx context.Context, orderID string, now time.Time) (entity.OrderStatus, error) {
-	tx, err := r.Pool.Begin(ctx)
-	if err != nil {
-		return "", fmt.Errorf("order.Repo.ClaimRefund: r.Pool.Begin: %w", err)
-	}
-	defer tx.Rollback(ctx)
-
-	status, err := r.lockStatus(ctx, tx, orderID)
-	if err != nil {
-		return "", err
-	}
-
-	switch status {
-	case entity.OrderStatusRefunded, entity.OrderStatusRefunding:
-		return status, nil
-	case entity.OrderStatusPaid:
-	default:
-		return "", entity.ErrOrderNotPaid
-	}
-
-	if err := r.voidTickets(ctx, tx, orderID); err != nil {
-		return "", err
-	}
-
-	query, args, err := r.Builder.Update("orders").
-		Set("status", entity.OrderStatusRefunding).
-		Set("updated_at", now.UTC()).
-		Where(sq.Eq{"id": orderID, "status": entity.OrderStatusPaid}).
-		Where(sq.Expr("deleted_at IS NULL")).
-		ToSql()
-	if err != nil {
-		return "", fmt.Errorf("order.Repo.ClaimRefund: update.ToSql: %w", err)
-	}
-
-	tag, err := tx.Exec(ctx, query, args...)
-	if err != nil {
-		return "", fmt.Errorf("order.Repo.ClaimRefund: update.Exec: %w", err)
-	}
-
-	if tag.RowsAffected() != 1 {
-		return "", entity.ErrOrderNotPaid
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return "", fmt.Errorf("order.Repo.ClaimRefund: tx.Commit: %w", err)
-	}
-
-	return entity.OrderStatusRefunding, nil
-}
-
-// MarkRefunded records that a refunding order received its stock back.
-func (r *Repo) MarkRefunded(ctx context.Context, orderID string, at time.Time) error {
-	query, args, err := r.Builder.Update("orders").
-		Set("status", entity.OrderStatusRefunded).
-		Set("updated_at", at.UTC()).
-		Where(sq.Eq{"id": orderID, "status": entity.OrderStatusRefunding}).
-		Where(sq.Expr("deleted_at IS NULL")).
-		ToSql()
-	if err != nil {
-		return fmt.Errorf("order.Repo.MarkRefunded: ToSql: %w", err)
-	}
-
-	tag, err := r.Pool.Exec(ctx, query, args...)
-	if err != nil {
-		return fmt.Errorf("order.Repo.MarkRefunded: Exec: %w", err)
-	}
-
-	if tag.RowsAffected() == 1 {
-		return nil
-	}
-
-	status, err := r.status(ctx, orderID)
-	if err != nil {
-		return err
-	}
-
-	if status == entity.OrderStatusRefunded {
-		return nil
-	}
-
-	return entity.ErrOrderNotPending
-}
-
 // GetTicketByCode returns one issued ticket and its attendee.
 func (r *Repo) GetTicketByCode(ctx context.Context, code string) (entity.IssuedTicket, error) {
 	ticket, err := r.ticketByCode(ctx, r.Pool, code)
@@ -688,7 +606,7 @@ func (r *Repo) ticketByCode(ctx context.Context, q ticketQueryer, code string) (
 }
 
 func (r *Repo) listItems(ctx context.Context, orderID string) ([]entity.OrderItem, error) {
-	query, args, err := r.Builder.Select("id", "event_id", "ticket_id", "ticket_name", "quantity", "price::text", "subtotal::text", "valid_on").
+	query, args, err := r.Builder.Select("id", "event_id", "ticket_id", "ticket_name", "event_name", "quantity", "price::text", "subtotal::text", "valid_on").
 		From("order_items").
 		Where(sq.Eq{"order_id": orderID}).
 		OrderBy("created_at ASC").
@@ -707,7 +625,7 @@ func (r *Repo) listItems(ctx context.Context, orderID string) ([]entity.OrderIte
 
 	for rows.Next() {
 		var item entity.OrderItem
-		if err := rows.Scan(&item.ID, &item.EventID, &item.TicketID, &item.TicketName, &item.Quantity, &item.Price, &item.Subtotal, &item.ValidOn); err != nil {
+		if err := rows.Scan(&item.ID, &item.EventID, &item.TicketID, &item.TicketName, &item.EventName, &item.Quantity, &item.Price, &item.Subtotal, &item.ValidOn); err != nil {
 			return nil, fmt.Errorf("order.Repo.listItems: Scan: %w", err)
 		}
 
@@ -760,67 +678,6 @@ func (r *Repo) listAttendees(ctx context.Context, itemID string) ([]entity.Order
 	}
 
 	return attendees, nil
-}
-
-func (r *Repo) voidTickets(ctx context.Context, tx pgx.Tx, orderID string) error {
-	query, args, err := r.Builder.Select("t.status").
-		From("issued_tickets t").
-		Join("order_attendees a ON a.id = t.order_attendee_id").
-		Join("order_items i ON i.id = a.order_item_id").
-		Where(sq.Eq{"i.order_id": orderID}).
-		Suffix("FOR UPDATE OF t").
-		ToSql()
-	if err != nil {
-		return fmt.Errorf("order.Repo.voidTickets: status.ToSql: %w", err)
-	}
-
-	rows, err := tx.Query(ctx, query, args...)
-	if err != nil {
-		return fmt.Errorf("order.Repo.voidTickets: status.Query: %w", err)
-	}
-	defer rows.Close()
-
-	count := 0
-	for rows.Next() {
-		var status entity.IssuedTicketStatus
-		if err := rows.Scan(&status); err != nil {
-			return fmt.Errorf("order.Repo.voidTickets: status.Scan: %w", err)
-		}
-
-		if status == entity.IssuedTicketStatusUsed {
-			return entity.ErrOrderHasUsedTicket
-		}
-
-		if status != entity.IssuedTicketStatusValid && status != entity.IssuedTicketStatusVoid {
-			return entity.ErrOrderHasUsedTicket
-		}
-
-		count++
-	}
-
-	if err := rows.Err(); err != nil {
-		return fmt.Errorf("order.Repo.voidTickets: status.rows.Err: %w", err)
-	}
-	rows.Close()
-
-	if count == 0 {
-		return fmt.Errorf("order.Repo.voidTickets: order %s has no tickets", orderID)
-	}
-
-	query, args, err = r.Builder.Update("issued_tickets").
-		Set("status", entity.IssuedTicketStatusVoid).
-		Where(sq.Expr("order_attendee_id IN (SELECT a.id FROM order_attendees a JOIN order_items i ON i.id = a.order_item_id WHERE i.order_id = ?)", orderID)).
-		Where(sq.Eq{"status": entity.IssuedTicketStatusValid}).
-		ToSql()
-	if err != nil {
-		return fmt.Errorf("order.Repo.voidTickets: update.ToSql: %w", err)
-	}
-
-	if _, err := tx.Exec(ctx, query, args...); err != nil {
-		return fmt.Errorf("order.Repo.voidTickets: update.Exec: %w", err)
-	}
-
-	return nil
 }
 
 func (r *Repo) issueTickets(ctx context.Context, tx pgx.Tx, orderID string, at time.Time) error {

@@ -14,7 +14,6 @@ const (
 	CodeTicketUsed                 = "TICKET_ALREADY_USED"
 	CodeTicketVoided               = "TICKET_VOIDED"
 	CodeTicketNotValidToday        = "TICKET_NOT_VALID_TODAY"
-	CodeOrderNotRefundable         = "ORDER_NOT_REFUNDABLE"
 	CodeInternalError              = "INTERNAL_ERROR"
 	CodeRouteNotFound              = "ROUTE_NOT_FOUND"
 	CodeMethodNotAllowed           = "METHOD_NOT_ALLOWED"

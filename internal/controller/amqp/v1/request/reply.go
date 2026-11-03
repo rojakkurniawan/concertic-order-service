@@ -14,6 +14,7 @@ type ReservedItem struct {
 	Quantity   int       `json:"quantity"`
 	Price      string    `json:"price"`
 	TicketName string    `json:"ticket_name"`
+	EventName  string    `json:"event_name"`
 	ValidOn    time.Time `json:"valid_on"`
 }
 
@@ -35,10 +36,5 @@ type Released struct {
 
 // Consumed is the stock.consumed reply.
 type Consumed struct {
-	OrderID string `json:"order_id"`
-}
-
-// Refunded is the stock.refunded reply.
-type Refunded struct {
 	OrderID string `json:"order_id"`
 }

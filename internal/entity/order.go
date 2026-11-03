@@ -48,6 +48,7 @@ func (s OrderStatus) Valid() bool {
 type Order struct {
 	ID            string
 	UserID        string
+	UserEmail     string
 	TotalPrice    *string
 	PaymentMethod string
 	PaymentCode   *string
@@ -65,6 +66,7 @@ type OrderItem struct {
 	EventID    string
 	TicketID   string
 	TicketName *string
+	EventName  *string
 	Quantity   int
 	Price      *string
 	Subtotal   *string
@@ -173,5 +175,6 @@ type ReservedStockItem struct {
 	Quantity   int
 	Price      string
 	TicketName string
+	EventName  string
 	ValidOn    time.Time
 }

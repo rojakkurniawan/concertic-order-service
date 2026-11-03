@@ -40,16 +40,6 @@ func (r *V1) handleOrderError(ctx *gin.Context, err error, operation string) {
 		return
 	}
 
-	if errors.Is(err, entity.ErrOrderNotPaid) {
-		errorResponse(ctx, http.StatusConflict, response.CodeOrderNotRefundable, "order is not paid")
-		return
-	}
-
-	if errors.Is(err, entity.ErrOrderHasUsedTicket) {
-		errorResponse(ctx, http.StatusConflict, response.CodeOrderNotRefundable, "order has a used ticket")
-		return
-	}
-
 	if errors.Is(err, entity.ErrOrderNotPending) {
 		errorResponse(ctx, http.StatusConflict, response.CodeInvalidRequest, "order is not pending")
 		return

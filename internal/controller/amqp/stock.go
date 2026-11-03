@@ -58,15 +58,6 @@ func (s *Stock) Release(ctx context.Context, orderID string) error {
 	return nil
 }
 
-// Refund publishes a stock.refund command.
-func (s *Stock) Refund(ctx context.Context, orderID string) error {
-	if err := s.messages.Publish(ctx, v1.QueueRefund, response.Order{OrderID: orderID}); err != nil {
-		return fmt.Errorf("amqp.Stock.Refund: %w", err)
-	}
-
-	return nil
-}
-
 // Consume publishes a stock.consume command.
 func (s *Stock) Consume(ctx context.Context, orderID string) error {
 	if err := s.messages.Publish(ctx, v1.QueueConsume, response.Order{OrderID: orderID}); err != nil {

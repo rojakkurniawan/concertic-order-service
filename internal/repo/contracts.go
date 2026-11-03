@@ -25,8 +25,6 @@ type (
 		MarkCancelled(ctx context.Context, orderID, reason string, at time.Time) error
 		MarkPaid(ctx context.Context, orderID string, at time.Time) error
 		MarkExpired(ctx context.Context, orderID string, at time.Time) error
-		ClaimRefund(ctx context.Context, orderID string, now time.Time) (entity.OrderStatus, error)
-		MarkRefunded(ctx context.Context, orderID string, at time.Time) error
 		GetTicketByCode(ctx context.Context, code string) (entity.IssuedTicket, error)
 		MarkTicketUsed(ctx context.Context, code string, at time.Time) (entity.IssuedTicket, error)
 	}

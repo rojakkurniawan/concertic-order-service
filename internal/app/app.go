@@ -42,8 +42,8 @@ func initMetrics(cfg *config.Config) *metrics.Metrics {
 	return metrics.New()
 }
 
-func initUseCases(pg *postgres.Postgres, stock usecase.Stock, eventURL string) useCases {
-	return useCases{order: order.New(persistOrderRepo.New(pg), stock, eventURL)}
+func initUseCases(pg *postgres.Postgres, stock usecase.Stock, notice usecase.Notice, eventURL, authURL string) useCases {
+	return useCases{order: order.New(persistOrderRepo.New(pg), stock, notice, eventURL, authURL)}
 }
 
 func initServers(cfg *config.Config, pg *postgres.Postgres, redisClient *redis.Redis, rabbitClient *direct.Connection, uc useCases, jwtManager *jwt.Manager, sessionRepo repo.SessionRepo, m *metrics.Metrics, l logger.Interface) servers {
@@ -135,8 +135,19 @@ func Run(cfg *config.Config) {
 	}
 	defer stockClient.Shutdown()
 
+	noticeClient, err := rmqclient.New(cfg.RabbitMQ.URL, amqpctrl.NotificationExchange, l)
+	if err != nil {
+		l.Fatal(fmt.Errorf("app.Run: rmqclient.New notice: %w", err))
+	}
+	defer noticeClient.Shutdown()
+
+	notice, err := amqpctrl.NewNotice(noticeClient)
+	if err != nil {
+		l.Fatal(fmt.Errorf("app.Run: amqpctrl.NewNotice: %w", err))
+	}
+
 	m := initMetrics(cfg)
-	uc := initUseCases(pg, amqpctrl.NewStock(stockClient), cfg.Event.URL)
+	uc := initUseCases(pg, amqpctrl.NewStock(stockClient), notice, cfg.Event.URL, cfg.Auth.URL)
 	s := initServers(cfg, pg, redisClient, rabbitClient, uc, jwtManager, sessionRepo, m, l)
 
 	if err := amqpctrl.DeclareReleaseDelay(stockClient); err != nil {

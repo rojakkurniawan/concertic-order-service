@@ -2,8 +2,10 @@ package order
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -26,28 +28,37 @@ const (
 
 // UseCase implements order operations.
 type UseCase struct {
-	orders repo.OrderRepo
-	stock  usecase.Stock
-	http   *httpclient.Client
+	orders  repo.OrderRepo
+	stock   usecase.Stock
+	notice  usecase.Notice
+	http    *httpclient.Client
+	authURL string
 }
 
 // New creates an order use case.
-func New(orders repo.OrderRepo, stock usecase.Stock, eventURL string) usecase.Order {
+func New(orders repo.OrderRepo, stock usecase.Stock, notice usecase.Notice, eventURL, authURL string) usecase.Order {
 	return &UseCase{
 		orders: orders,
 		stock:  stock,
+		notice: notice,
 		http: httpclient.New(
 			httpclient.BaseURL(eventURL),
 			httpclient.Timeout(5*time.Second),
 		),
+		authURL: strings.TrimRight(authURL, "/"),
 	}
 }
 
 // Create stores a processing order and asks the event service to reserve stock.
-func (uc *UseCase) Create(ctx context.Context, userID string, input entity.OrderCreate) (entity.Order, error) {
+func (uc *UseCase) Create(ctx context.Context, userID, accessToken string, input entity.OrderCreate) (entity.Order, error) {
 	userID = strings.TrimSpace(userID)
 	if err := uuid.Validate(userID); err != nil {
 		return entity.Order{}, entity.InvalidRequest("user ID must be a valid UUID")
+	}
+
+	userEmail, err := uc.userEmail(ctx, accessToken)
+	if err != nil {
+		return entity.Order{}, err
 	}
 
 	if input.PaymentMethod != _paymentMethod {
@@ -63,6 +74,7 @@ func (uc *UseCase) Create(ctx context.Context, userID string, input entity.Order
 	order := entity.Order{
 		ID:            uuid.New().String(),
 		UserID:        userID,
+		UserEmail:     userEmail,
 		PaymentMethod: input.PaymentMethod,
 		Status:        entity.OrderStatusProcessing,
 		Items:         items,
@@ -184,36 +196,6 @@ func (uc *UseCase) Confirm(ctx context.Context, orderID string) (entity.Order, e
 	return order, nil
 }
 
-// Refund asks the event service to return consumed stock when no ticket has been used.
-func (uc *UseCase) Refund(ctx context.Context, orderID string) (entity.Order, error) {
-	orderID = strings.TrimSpace(orderID)
-	if err := uuid.Validate(orderID); err != nil {
-		return entity.Order{}, entity.InvalidRequest("order ID must be a valid UUID")
-	}
-
-	status, err := uc.orders.ClaimRefund(ctx, orderID, time.Now().UTC())
-	if err != nil {
-		if errors.Is(err, entity.ErrOrderNotFound) || errors.Is(err, entity.ErrOrderNotPaid) || errors.Is(err, entity.ErrOrderHasUsedTicket) {
-			return entity.Order{}, err
-		}
-
-		return entity.Order{}, fmt.Errorf("order.UseCase.Refund: uc.orders.ClaimRefund: %w", err)
-	}
-
-	if status != entity.OrderStatusRefunded {
-		if err := uc.stock.Refund(ctx, orderID); err != nil {
-			return entity.Order{}, fmt.Errorf("order.UseCase.Refund: uc.stock.Refund: %w", err)
-		}
-	}
-
-	order, err := uc.orders.GetByID(ctx, orderID)
-	if err != nil {
-		return entity.Order{}, fmt.Errorf("order.UseCase.Refund: uc.orders.GetByID: %w", err)
-	}
-
-	return order, nil
-}
-
 // ApplyReserved moves a processing order to pending using the stock snapshot.
 func (uc *UseCase) ApplyReserved(ctx context.Context, stock entity.ReservedStock) error {
 	if err := uuid.Validate(strings.TrimSpace(stock.OrderID)); err != nil {
@@ -240,6 +222,19 @@ func (uc *UseCase) ApplyReserved(ctx context.Context, stock entity.ReservedStock
 
 	if err := uc.stock.ScheduleRelease(ctx, stock.OrderID); err != nil {
 		return fmt.Errorf("order.UseCase.ApplyReserved: uc.stock.ScheduleRelease: %w", err)
+	}
+
+	pending, err := uc.orders.GetByID(ctx, stock.OrderID)
+	if err != nil {
+		return fmt.Errorf("order.UseCase.ApplyReserved: uc.orders.GetByID: %w", err)
+	}
+
+	if pending.Status != entity.OrderStatusPending {
+		return nil
+	}
+
+	if err := uc.notice.OrderPending(ctx, pending); err != nil {
+		return fmt.Errorf("order.UseCase.ApplyReserved: uc.notice.OrderPending: %w", err)
 	}
 
 	return nil
@@ -274,18 +269,17 @@ func (uc *UseCase) ApplyConsumed(ctx context.Context, orderID string) error {
 		return fmt.Errorf("order.UseCase.ApplyConsumed: uc.orders.MarkPaid: %w", err)
 	}
 
-	return nil
-}
-
-// ApplyRefunded marks a refunding order refunded after its stock was returned.
-func (uc *UseCase) ApplyRefunded(ctx context.Context, orderID string) error {
-	orderID = strings.TrimSpace(orderID)
-	if err := uuid.Validate(orderID); err != nil {
-		return entity.InvalidRequest("order_id must be a valid UUID")
+	paid, err := uc.orders.GetByID(ctx, orderID)
+	if err != nil {
+		return fmt.Errorf("order.UseCase.ApplyConsumed: uc.orders.GetByID: %w", err)
 	}
 
-	if err := uc.orders.MarkRefunded(ctx, orderID, time.Now().UTC()); err != nil {
-		return fmt.Errorf("order.UseCase.ApplyRefunded: uc.orders.MarkRefunded: %w", err)
+	if paid.Status != entity.OrderStatusPaid {
+		return nil
+	}
+
+	if err := uc.notice.OrderPaid(ctx, paid); err != nil {
+		return fmt.Errorf("order.UseCase.ApplyConsumed: uc.notice.OrderPaid: %w", err)
 	}
 
 	return nil
@@ -300,6 +294,19 @@ func (uc *UseCase) ApplyReleased(ctx context.Context, orderID string) error {
 
 	if err := uc.orders.MarkExpired(ctx, orderID, time.Now().UTC()); err != nil {
 		return fmt.Errorf("order.UseCase.ApplyReleased: uc.orders.MarkExpired: %w", err)
+	}
+
+	expired, err := uc.orders.GetByID(ctx, orderID)
+	if err != nil {
+		return fmt.Errorf("order.UseCase.ApplyReleased: uc.orders.GetByID: %w", err)
+	}
+
+	if expired.Status != entity.OrderStatusExpired {
+		return nil
+	}
+
+	if err := uc.notice.OrderExpired(ctx, expired); err != nil {
+		return fmt.Errorf("order.UseCase.ApplyReleased: uc.notice.OrderExpired: %w", err)
 	}
 
 	return nil
@@ -357,17 +364,26 @@ func (uc *UseCase) normalizeItems(ctx context.Context, input []entity.OrderItemC
 			return nil, nil, entity.InvalidRequest("quantity must be between 1 and 10")
 		}
 
-		bundleAmount, err := uc.bundleAmount(ctx, eventID, ticketID)
+		ticket, err := uc.publicTicket(ctx, eventID, ticketID)
 		if err != nil {
 			if errors.Is(err, entity.ErrInvalidRequest) {
 				return nil, nil, err
 			}
 
-			return nil, nil, fmt.Errorf("order.UseCase.normalizeItems: uc.bundleAmount: %w", err)
+			return nil, nil, fmt.Errorf("order.UseCase.normalizeItems: uc.publicTicket: %w", err)
 		}
 
+		bundleAmount := ticket.BundleAmount
 		if bundleAmount < 1 {
 			return nil, nil, entity.InvalidRequest("ticket bundle amount is invalid")
+		}
+
+		if ticket.MaxPerTransaction < 1 {
+			return nil, nil, entity.InvalidRequest("ticket max_per_transaction is invalid")
+		}
+
+		if item.Quantity > ticket.MaxPerTransaction {
+			return nil, nil, entity.InvalidRequest("quantity exceeds max_per_transaction")
 		}
 
 		if len(item.Attendees) != item.Quantity*bundleAmount {
@@ -395,23 +411,77 @@ func (uc *UseCase) normalizeItems(ctx context.Context, input []entity.OrderItemC
 	return items, reserveItems, nil
 }
 
-func (uc *UseCase) bundleAmount(ctx context.Context, eventID, ticketID string) (int, error) {
+type publicTicket struct {
+	BundleAmount      int
+	MaxPerTransaction int
+}
+
+func (uc *UseCase) publicTicket(ctx context.Context, eventID, ticketID string) (publicTicket, error) {
 	var body struct {
 		Data struct {
-			BundleAmount int `json:"bundle_amount"`
+			BundleAmount      int `json:"bundle_amount"`
+			MaxPerTransaction int `json:"max_per_transaction"`
 		} `json:"data"`
 	}
 
 	endpoint := "/v1/events/" + eventID + "/tickets/" + ticketID
 	if err := uc.http.GetJSON(ctx, endpoint, &body); err != nil {
 		if errors.Is(err, httpclient.ErrNotFound) {
-			return 0, entity.InvalidRequest("ticket not found")
+			return publicTicket{}, entity.InvalidRequest("ticket not found")
 		}
 
-		return 0, fmt.Errorf("order.UseCase.bundleAmount: %w", err)
+		return publicTicket{}, fmt.Errorf("order.UseCase.publicTicket: %w", err)
 	}
 
-	return body.Data.BundleAmount, nil
+	return publicTicket{
+		BundleAmount:      body.Data.BundleAmount,
+		MaxPerTransaction: body.Data.MaxPerTransaction,
+	}, nil
+}
+
+func (uc *UseCase) userEmail(ctx context.Context, accessToken string) (string, error) {
+	accessToken = strings.TrimSpace(accessToken)
+	if accessToken == "" {
+		return "", entity.InvalidRequest("access token is required")
+	}
+
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, uc.authURL+"/v1/user/profile", nil)
+	if err != nil {
+		return "", fmt.Errorf("order.UseCase.userEmail: http.NewRequest: %w", err)
+	}
+
+	request.Header.Set("Authorization", "Bearer "+accessToken)
+	request.Header.Set("Accept", "application/json")
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return "", fmt.Errorf("order.UseCase.userEmail: http.Do: %w", err)
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusNotFound {
+		return "", entity.InvalidRequest("user profile is unavailable")
+	}
+
+	if response.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("order.UseCase.userEmail: status %d", response.StatusCode)
+	}
+
+	var body struct {
+		Data struct {
+			Email string `json:"email"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		return "", fmt.Errorf("order.UseCase.userEmail: json.Decode: %w", err)
+	}
+
+	email := strings.TrimSpace(body.Data.Email)
+	if email == "" {
+		return "", entity.InvalidRequest("user email is required")
+	}
+
+	return email, nil
 }
 
 func (uc *UseCase) normalizeAttendees(input []entity.OrderAttendeeCreate) ([]entity.OrderAttendee, error) {

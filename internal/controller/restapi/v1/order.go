@@ -2,6 +2,7 @@ package v1
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -57,7 +58,7 @@ func (r *V1) createOrder(ctx *gin.Context) {
 		})
 	}
 
-	order, err := r.order.Create(ctx.Request.Context(), identity.UserID, entity.OrderCreate{
+	order, err := r.order.Create(ctx.Request.Context(), identity.UserID, accessToken(ctx.GetHeader("Authorization")), entity.OrderCreate{
 		PaymentMethod: body.PaymentMethod,
 		Items:         items,
 	})
@@ -218,39 +219,6 @@ func (r *V1) confirmPayment(ctx *gin.Context) {
 	ctx.JSON(statusCode, response.NewOrderResponse(order))
 }
 
-// @Summary     Refund order
-// @Description Refund a paid order when none of its tickets have been used
-// @ID          refund-order
-// @Tags        Order
-// @Produce     json
-// @Param       orderID path string true "Order ID"
-// @Success     200 {object} response.OrderResponse
-// @Success     202 {object} response.OrderResponse
-// @Failure     400 {object} response.Error
-// @Failure     401 {object} response.Error
-// @Failure     403 {object} response.Error
-// @Failure     404 {object} response.Error
-// @Failure     409 {object} response.Error
-// @Failure     500 {object} response.Error
-// @Security    BearerAuth
-// @Router      /admin/orders/{orderID}/refund [post]
-func (r *V1) refundOrder(ctx *gin.Context) {
-	orderID := ctx.Param("orderID")
-	if err := uuid.Validate(orderID); err != nil {
-		errorResponse(ctx, http.StatusBadRequest, response.CodeInvalidRequest, "invalid order ID")
-		return
-	}
-
-	order, err := r.order.Refund(ctx.Request.Context(), orderID)
-	if err != nil {
-		r.handleOrderError(ctx, err, "v1.V1.refundOrder: r.order.Refund")
-		return
-	}
-
-	statusCode := http.StatusAccepted
-	if order.Status == entity.OrderStatusRefunded {
-		statusCode = http.StatusOK
-	}
-
-	ctx.JSON(statusCode, response.NewOrderResponse(order))
+func accessToken(header string) string {
+	return strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 }

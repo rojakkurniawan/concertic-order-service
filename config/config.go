@@ -16,6 +16,7 @@ type (
 		Redis    redis
 		RabbitMQ rabbitmq
 		Event    event
+		Auth     auth
 		JWT      jwt
 		Metrics  metrics
 		Swagger  swagger
@@ -51,6 +52,10 @@ type (
 
 	event struct {
 		URL string `env:"EVENT_URL" envDefault:"http://localhost:8081"`
+	}
+
+	auth struct {
+		URL string `env:"AUTH_URL" envDefault:"http://localhost:8080"`
 	}
 
 	jwt struct {

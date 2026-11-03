@@ -28,10 +28,6 @@ const (
 	QueueConsume = "stock.consume"
 	// QueueConsumed is the stock.consumed reply queue.
 	QueueConsumed = "stock.consumed"
-	// QueueRefund is the stock.refund command queue.
-	QueueRefund = "stock.refund"
-	// QueueRefunded is the stock.refunded reply queue.
-	QueueRefunded = "stock.refunded"
 )
 
 // Handler handles one stock reply body.
@@ -53,7 +49,6 @@ func NewRoutes(orders usecase.Order) map[string]Handler {
 		QueueReleaseDue: r.releaseDue,
 		QueueReleased:   r.released,
 		QueueConsumed:   r.consumed,
-		QueueRefunded:   r.refunded,
 	}
 }
 
@@ -68,7 +63,5 @@ func Queues() []string {
 		QueueReleased,
 		QueueConsume,
 		QueueConsumed,
-		QueueRefund,
-		QueueRefunded,
 	}
 }

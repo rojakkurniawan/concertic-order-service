@@ -29,12 +29,6 @@ var (
 
 	// ErrTicketNotValidToday indicates that the ticket cannot be admitted on this date.
 	ErrTicketNotValidToday = errors.New("ticket is not valid today")
-
-	// ErrOrderNotPaid indicates that the order is not paid.
-	ErrOrderNotPaid = errors.New("order is not paid")
-
-	// ErrOrderHasUsedTicket indicates that a paid order includes an admitted ticket.
-	ErrOrderHasUsedTicket = errors.New("order has a used ticket")
 )
 
 // InvalidRequestError is an ErrInvalidRequest with a client-safe reason.

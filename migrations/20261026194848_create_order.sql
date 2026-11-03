@@ -2,6 +2,7 @@
 CREATE TABLE orders (
     id UUID PRIMARY KEY,
     user_id UUID NOT NULL,
+    user_email VARCHAR(255) NOT NULL,
     total_price NUMERIC(12, 0),
     payment_method VARCHAR(50),
     payment_code VARCHAR(100),
@@ -21,6 +22,7 @@ CREATE TABLE order_items (
     event_id UUID NOT NULL,
     ticket_id UUID NOT NULL,
     ticket_name VARCHAR(255),
+    event_name VARCHAR(200) NOT NULL DEFAULT '',
     quantity INTEGER NOT NULL,
     price NUMERIC(12, 0),
     subtotal NUMERIC(12, 0),
