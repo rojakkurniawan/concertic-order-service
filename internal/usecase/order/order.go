@@ -560,8 +560,7 @@ func normalizeTicketCode(code string) (string, error) {
 	return code, nil
 }
 
-// normalizeReservedPrice accepts a non-negative whole rupiah amount.
-// A decimal point is rejected, including a zero fractional part such as "150000.00".
+// normalizeReservedPrice accepts a non-negative whole rupiah amount. A decimal point is rejected, including a zero fractional part such as "150000.00".
 func normalizeReservedPrice(raw string) (string, error) {
 	value := strings.TrimSpace(raw)
 	if value == "" || strings.ContainsAny(value, ".eE+") {

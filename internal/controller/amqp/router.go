@@ -23,8 +23,7 @@ func Queues() []string {
 	return v1.Queues()
 }
 
-// DeclareReleaseDelay declares the queue that holds a release until the payment window elapses.
-// Expired messages are dead-lettered to stock.release.due.
+// DeclareReleaseDelay declares the queue that holds a release until the payment window elapses. Expired messages are dead-lettered to stock.release.due.
 func DeclareReleaseDelay(messages *client.Client) error {
 	if err := messages.DeclareQueue(v1.QueueReleaseDelay, v1.QueueReleaseDelay, direct.QueueArgs{
 		MessageTTL:           entity.PaymentWindow,

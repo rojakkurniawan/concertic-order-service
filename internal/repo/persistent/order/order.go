@@ -273,8 +273,7 @@ func (r *Repo) MarkPending(ctx context.Context, stock entity.ReservedStock, paym
 	return nil
 }
 
-// ClaimPayment moves a payable pending order to confirming.
-// An order that is already confirming or paid is returned unchanged.
+// ClaimPayment moves a payable pending order to confirming. An order that is already confirming or paid is returned unchanged.
 func (r *Repo) ClaimPayment(ctx context.Context, orderID string, now time.Time) (entity.OrderStatus, error) {
 	tx, err := r.Pool.Begin(ctx)
 	if err != nil {

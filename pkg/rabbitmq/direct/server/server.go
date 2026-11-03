@@ -11,10 +11,7 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-// Handler handles one delivery body.
-// A routing key publishes that JSON payload before the delivery is acknowledged.
-// direct.ErrMalformedMessage is acknowledged and dropped.
-// Any other error is negatively acknowledged and requeued.
+// Handler handles one delivery body, publishes its JSON payload before acknowledgement, drops direct.ErrMalformedMessage, and requeues any other error.
 type Handler func(ctx context.Context, body []byte) (routingKey string, payload any, err error)
 
 // Route is one consumed queue.

@@ -49,8 +49,7 @@ func New(opts ...Option) *Client {
 	return client
 }
 
-// GetJSON sends a GET request and decodes a JSON body into dest.
-// endpoint is a path when BaseURL is set, and an absolute URL otherwise.
+// GetJSON sends a GET request and decodes a JSON body into dest. The endpoint is a path when BaseURL is set and an absolute URL otherwise.
 func (c *Client) GetJSON(ctx context.Context, endpoint string, dest any) error {
 	if dest == nil {
 		return fmt.Errorf("httpclient.Client.GetJSON: destination must not be nil")
@@ -63,9 +62,7 @@ func (c *Client) GetJSON(ctx context.Context, endpoint string, dest any) error {
 	return nil
 }
 
-// DoJSON sends a request and decodes a JSON response into dest.
-// A nil body sends no payload. A nil dest skips response decoding.
-// endpoint is a path when BaseURL is set, and an absolute URL otherwise.
+// DoJSON sends a request and decodes a JSON response into dest. A nil body sends no payload, a nil dest skips decoding, and the endpoint is a path when BaseURL is set.
 func (c *Client) DoJSON(ctx context.Context, method, endpoint string, body io.Reader, dest any) error {
 	if err := c.do(ctx, method, endpoint, body, dest); err != nil {
 		return fmt.Errorf("httpclient.Client.DoJSON: %w", err)
