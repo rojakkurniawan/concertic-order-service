@@ -22,7 +22,7 @@ type OrderPaidItem struct {
 	Quantity   int                 `json:"quantity"`
 	Price      string              `json:"price"`
 	Subtotal   string              `json:"subtotal"`
-	ValidOn    *time.Time          `json:"valid_on,omitempty"`
+	ValidOn    *time.Time          `json:"valid_on"`
 	Attendees  []OrderPaidAttendee `json:"attendees"`
 }
 
@@ -30,6 +30,6 @@ type OrderPaidItem struct {
 type OrderPaidAttendee struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
-	Phone string `json:"phone,omitempty"`
+	Phone string `json:"phone"`
 	Code  string `json:"code"`
 }
