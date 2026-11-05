@@ -23,12 +23,6 @@ const (
 
 	// OrderStatusExpired identifies an order whose payment window elapsed.
 	OrderStatusExpired OrderStatus = "expired"
-
-	// OrderStatusRefunding identifies an order whose refund is being processed.
-	OrderStatusRefunding OrderStatus = "refunding"
-
-	// OrderStatusRefunded identifies an order whose consumed stock was returned.
-	OrderStatusRefunded OrderStatus = "refunded"
 )
 
 // PaymentWindow is how long a pending order can be paid before its stock is released.
@@ -37,7 +31,7 @@ const PaymentWindow = 5 * time.Minute
 // Valid reports whether the status is supported by the application.
 func (s OrderStatus) Valid() bool {
 	switch s {
-	case OrderStatusProcessing, OrderStatusPending, OrderStatusConfirming, OrderStatusPaid, OrderStatusCancelled, OrderStatusExpired, OrderStatusRefunding, OrderStatusRefunded:
+	case OrderStatusProcessing, OrderStatusPending, OrderStatusConfirming, OrderStatusPaid, OrderStatusCancelled, OrderStatusExpired:
 		return true
 	default:
 		return false
@@ -91,9 +85,6 @@ const (
 
 	// IssuedTicketStatusUsed identifies a ticket that has been admitted.
 	IssuedTicketStatusUsed IssuedTicketStatus = "used"
-
-	// IssuedTicketStatusVoid identifies a ticket cancelled by a refund.
-	IssuedTicketStatusVoid IssuedTicketStatus = "void"
 )
 
 // IssuedTicket is one attendee's ticket after the order is paid.

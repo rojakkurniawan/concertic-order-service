@@ -498,11 +498,9 @@ func (r *Repo) MarkTicketUsed(ctx context.Context, code string, at time.Time) (e
 	switch status {
 	case entity.IssuedTicketStatusUsed:
 		return entity.IssuedTicket{}, entity.ErrTicketUsed
-	case entity.IssuedTicketStatusVoid:
-		return entity.IssuedTicket{}, entity.ErrTicketVoided
 	case entity.IssuedTicketStatusValid:
 	default:
-		return entity.IssuedTicket{}, entity.ErrTicketVoided
+		return entity.IssuedTicket{}, fmt.Errorf("order.Repo.MarkTicketUsed: unexpected status %s", status)
 	}
 
 	if validOn == nil || !sameUTCDate(*validOn, at) {

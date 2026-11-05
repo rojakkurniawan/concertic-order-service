@@ -378,6 +378,10 @@ func (uc *UseCase) normalizeItems(ctx context.Context, input []entity.OrderItemC
 			return nil, nil, entity.InvalidRequest("ticket bundle amount is invalid")
 		}
 
+		if reason := unavailableTicket(ticket.Status); reason != "" {
+			return nil, nil, entity.InvalidRequest(reason)
+		}
+
 		if ticket.MaxPerTransaction < 1 {
 			return nil, nil, entity.InvalidRequest("ticket max_per_transaction is invalid")
 		}
@@ -411,7 +415,25 @@ func (uc *UseCase) normalizeItems(ctx context.Context, input []entity.OrderItemC
 	return items, reserveItems, nil
 }
 
+func unavailableTicket(status string) string {
+	switch status {
+	case "on_sale":
+		return ""
+	case "sold_out":
+		return "ticket is sold out"
+	case "not_started":
+		return "sale has not started"
+	case "ended":
+		return "sale has ended"
+	case "paused":
+		return "ticket sale is paused"
+	default:
+		return "ticket is not on sale"
+	}
+}
+
 type publicTicket struct {
+	Status            string
 	BundleAmount      int
 	MaxPerTransaction int
 }
@@ -419,8 +441,9 @@ type publicTicket struct {
 func (uc *UseCase) publicTicket(ctx context.Context, eventID, ticketID string) (publicTicket, error) {
 	var body struct {
 		Data struct {
-			BundleAmount      int `json:"bundle_amount"`
-			MaxPerTransaction int `json:"max_per_transaction"`
+			Status            string `json:"status"`
+			BundleAmount      int    `json:"bundle_amount"`
+			MaxPerTransaction int    `json:"max_per_transaction"`
 		} `json:"data"`
 	}
 
@@ -434,6 +457,7 @@ func (uc *UseCase) publicTicket(ctx context.Context, eventID, ticketID string) (
 	}
 
 	return publicTicket{
+		Status:            body.Data.Status,
 		BundleAmount:      body.Data.BundleAmount,
 		MaxPerTransaction: body.Data.MaxPerTransaction,
 	}, nil

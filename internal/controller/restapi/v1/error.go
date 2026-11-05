@@ -35,11 +35,6 @@ func (r *V1) handleOrderError(ctx *gin.Context, err error, operation string) {
 		return
 	}
 
-	if errors.Is(err, entity.ErrTicketVoided) {
-		errorResponse(ctx, http.StatusConflict, response.CodeTicketVoided, "ticket has been voided")
-		return
-	}
-
 	if errors.Is(err, entity.ErrOrderNotPending) {
 		errorResponse(ctx, http.StatusConflict, response.CodeInvalidRequest, "order is not pending")
 		return

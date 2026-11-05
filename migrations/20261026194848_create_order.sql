@@ -13,7 +13,7 @@ CREATE TABLE orders (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at TIMESTAMPTZ,
     CONSTRAINT orders_status_check
-        CHECK (status IN ('processing', 'pending', 'confirming', 'paid', 'cancelled', 'expired', 'refunding', 'refunded'))
+        CHECK (status IN ('processing', 'pending', 'confirming', 'paid', 'cancelled', 'expired'))
 );
 
 CREATE TABLE order_items (
@@ -61,7 +61,7 @@ CREATE TABLE issued_tickets (
     status VARCHAR(50) NOT NULL DEFAULT 'valid',
     used_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT issued_tickets_status_check CHECK (status IN ('valid', 'used', 'void'))
+    CONSTRAINT issued_tickets_status_check CHECK (status IN ('valid', 'used'))
 );
 
 -- +goose Down

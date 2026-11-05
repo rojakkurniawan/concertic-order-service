@@ -24,9 +24,6 @@ var (
 	// ErrTicketUsed indicates that the ticket was already admitted.
 	ErrTicketUsed = errors.New("ticket has already been used")
 
-	// ErrTicketVoided indicates that a refund cancelled the ticket.
-	ErrTicketVoided = errors.New("ticket has been voided")
-
 	// ErrTicketNotValidToday indicates that the ticket cannot be admitted on this date.
 	ErrTicketNotValidToday = errors.New("ticket is not valid today")
 )
