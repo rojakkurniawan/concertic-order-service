@@ -55,8 +55,21 @@ func (c *Client) GetJSON(ctx context.Context, endpoint string, dest any) error {
 		return fmt.Errorf("httpclient.Client.GetJSON: destination must not be nil")
 	}
 
-	if err := c.do(ctx, http.MethodGet, endpoint, nil, dest); err != nil {
+	if err := c.do(ctx, http.MethodGet, endpoint, nil, "", nil, dest); err != nil {
 		return fmt.Errorf("httpclient.Client.GetJSON: %w", err)
+	}
+
+	return nil
+}
+
+// GetJSONAuth sends an authorized GET request. Query values are added after the path is resolved.
+func (c *Client) GetJSONAuth(ctx context.Context, endpoint, token string, query url.Values, dest any) error {
+	if dest == nil {
+		return fmt.Errorf("httpclient.Client.GetJSONAuth: destination must not be nil")
+	}
+
+	if err := c.do(ctx, http.MethodGet, endpoint, nil, token, query, dest); err != nil {
+		return fmt.Errorf("httpclient.Client.GetJSONAuth: %w", err)
 	}
 
 	return nil
@@ -64,17 +77,26 @@ func (c *Client) GetJSON(ctx context.Context, endpoint string, dest any) error {
 
 // DoJSON sends a request and decodes a JSON response into dest. A nil body sends no payload, a nil dest skips decoding, and the endpoint is a path when BaseURL is set.
 func (c *Client) DoJSON(ctx context.Context, method, endpoint string, body io.Reader, dest any) error {
-	if err := c.do(ctx, method, endpoint, body, dest); err != nil {
+	if err := c.do(ctx, method, endpoint, body, "", nil, dest); err != nil {
 		return fmt.Errorf("httpclient.Client.DoJSON: %w", err)
 	}
 
 	return nil
 }
 
-func (c *Client) do(ctx context.Context, method, endpoint string, body io.Reader, dest any) error {
+func (c *Client) do(ctx context.Context, method, endpoint string, body io.Reader, token string, query url.Values, dest any) error {
 	resolved, err := c.resolve(endpoint)
 	if err != nil {
 		return err
+	}
+
+	if len(query) > 0 {
+		parsed, err := url.Parse(resolved)
+		if err != nil {
+			return fmt.Errorf("url.Parse: %w", err)
+		}
+		parsed.RawQuery = query.Encode()
+		resolved = parsed.String()
 	}
 
 	request, err := http.NewRequestWithContext(ctx, method, resolved, body)
@@ -83,6 +105,9 @@ func (c *Client) do(ctx context.Context, method, endpoint string, body io.Reader
 	}
 
 	request.Header.Set("Accept", "application/json")
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}

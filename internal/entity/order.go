@@ -119,6 +119,87 @@ type OrderListQuery struct {
 	Limit  int
 }
 
+// SalesRange limits analytics to a half-open window. Nil bounds mean all time on that side.
+type SalesRange struct {
+	From *time.Time
+	To   *time.Time
+}
+
+// SalesTotals counts paid revenue and the other order outcomes inside one range.
+type SalesTotals struct {
+	Revenue         string
+	OrdersPaid      int64
+	OrdersPending   int64
+	OrdersExpired   int64
+	OrdersCancelled int64
+	UnitsSold       int64
+	UnitsReserved   int64
+	Attendees       int64
+	TicketsIssued   int64
+	TicketsUsed     int64
+}
+
+// SalesEvent is one event row inside a sales summary.
+type SalesEvent struct {
+	EventID        string
+	EventName      string
+	OrganizerID    string
+	Revenue        string
+	OrdersPaid     int64
+	OrdersPending  int64
+	UnitsSold      int64
+	UnitsReserved  int64
+	Attendees      int64
+	StockRemaining int
+}
+
+// SalesTicket is one ticket type inside event sales.
+type SalesTicket struct {
+	TicketID        string
+	Name            string
+	Category        *string
+	Price           string
+	IsBundle        bool
+	BundleAmount    int
+	StockRemaining  int
+	UnitsSold       int64
+	UnitsReserved   int64
+	Attendees       int64
+	Revenue         string
+	OrdersPaid      int64
+	OrdersPending   int64
+	OrdersExpired   int64
+	OrdersCancelled int64
+	TicketsIssued   int64
+	TicketsUsed     int64
+}
+
+// SalesSummary is platform or organizer sales.
+type SalesSummary struct {
+	Range       SalesRange
+	OrganizerID string
+	Totals      SalesTotals
+	Events      []SalesEvent
+}
+
+// EventSales is sales for one event and its ticket types.
+type EventSales struct {
+	Range          SalesRange
+	EventID        string
+	EventName      string
+	OrganizerID    string
+	Totals         SalesTotals
+	StockRemaining int
+	Tickets        []SalesTicket
+}
+
+// TicketSales is sales for one ticket type.
+type TicketSales struct {
+	Range  SalesRange
+	Event  SalesEvent
+	Ticket SalesTicket
+}
+
 // OrderList is one page of orders.
 type OrderList struct {
 	Items []Order

@@ -10,6 +10,7 @@ const (
 	CodeInvalidAuthorizationHeader = "INVALID_AUTHORIZATION_HEADER"
 	CodeInvalidToken               = "INVALID_TOKEN"
 	CodeOrderNotFound              = "ORDER_NOT_FOUND"
+	CodeEventNotFound              = "EVENT_NOT_FOUND"
 	CodeTicketNotFound             = "TICKET_NOT_FOUND"
 	CodeTicketUsed                 = "TICKET_ALREADY_USED"
 	CodeTicketNotValidToday        = "TICKET_NOT_VALID_TODAY"

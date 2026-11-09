@@ -249,6 +249,7 @@ func (r *Repo) MarkPending(ctx context.Context, stock entity.ReservedStock, paym
 		Set("total_price", sq.Expr("(SELECT COALESCE(SUM(subtotal), 0) FROM order_items WHERE order_id = ?)", stock.OrderID)).
 		Set("payment_code", paymentCode).
 		Set("status", entity.OrderStatusPending).
+		Set("pending_at", at.UTC()).
 		Set("expires_at", expiresAt.UTC()).
 		Set("updated_at", at.UTC()).
 		Where(sq.Eq{"id": stock.OrderID, "status": entity.OrderStatusProcessing}).
@@ -342,6 +343,7 @@ func (r *Repo) ClaimPayment(ctx context.Context, orderID string, now time.Time) 
 func (r *Repo) MarkCancelled(ctx context.Context, orderID, reason string, at time.Time) error {
 	query, args, err := r.Builder.Update("orders").
 		Set("status", entity.OrderStatusCancelled).
+		Set("cancelled_at", at.UTC()).
 		Set("failure_reason", reason).
 		Set("updated_at", at.UTC()).
 		Where(sq.Eq{"id": orderID, "status": entity.OrderStatusProcessing}).
@@ -399,6 +401,7 @@ func (r *Repo) MarkPaid(ctx context.Context, orderID string, at time.Time) error
 
 	query, args, err := r.Builder.Update("orders").
 		Set("status", entity.OrderStatusPaid).
+		Set("paid_at", at.UTC()).
 		Set("updated_at", at.UTC()).
 		Where(sq.Eq{"id": orderID, "status": entity.OrderStatusConfirming}).
 		Where(sq.Expr("deleted_at IS NULL")).
@@ -427,6 +430,7 @@ func (r *Repo) MarkPaid(ctx context.Context, orderID string, at time.Time) error
 func (r *Repo) MarkExpired(ctx context.Context, orderID string, at time.Time) error {
 	query, args, err := r.Builder.Update("orders").
 		Set("status", entity.OrderStatusExpired).
+		Set("expired_at", at.UTC()).
 		Set("updated_at", at.UTC()).
 		Where(sq.Eq{"id": orderID, "status": []entity.OrderStatus{entity.OrderStatusPending, entity.OrderStatusConfirming}}).
 		Where(sq.Expr("deleted_at IS NULL")).

@@ -15,6 +15,15 @@ type OrderListQuery struct {
 	Offset uint64
 }
 
+// SalesQuery selects order lines inside a half-open time window.
+type SalesQuery struct {
+	From     *time.Time
+	To       *time.Time
+	EventIDs []string
+	EventID  string
+	TicketID string
+}
+
 type (
 	OrderRepo interface {
 		Store(ctx context.Context, order *entity.Order) error
@@ -27,6 +36,11 @@ type (
 		MarkExpired(ctx context.Context, orderID string, at time.Time) error
 		GetTicketByCode(ctx context.Context, code string) (entity.IssuedTicket, error)
 		MarkTicketUsed(ctx context.Context, code string, at time.Time) (entity.IssuedTicket, error)
+		SalesTotals(ctx context.Context, query SalesQuery) (entity.SalesTotals, error)
+		SalesByEvent(ctx context.Context, query SalesQuery) ([]entity.SalesEvent, error)
+		SalesByTicket(ctx context.Context, query SalesQuery) ([]entity.SalesTicket, error)
+		EventName(ctx context.Context, eventID string) (string, bool, error)
+		TicketName(ctx context.Context, eventID, ticketID string) (string, bool, error)
 	}
 
 	SessionRepo interface {

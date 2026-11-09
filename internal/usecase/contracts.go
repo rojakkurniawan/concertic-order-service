@@ -22,6 +22,12 @@ type (
 		ApplyReleased(ctx context.Context, orderID string) error
 		ApplyConsumed(ctx context.Context, orderID string) error
 		ReleaseDue(ctx context.Context, orderID string) error
+		AdminSales(ctx context.Context, accessToken string, period entity.SalesRange) (entity.SalesSummary, error)
+		AdminEventSales(ctx context.Context, accessToken, eventID string, period entity.SalesRange) (entity.EventSales, error)
+		AdminTicketSales(ctx context.Context, accessToken, eventID, ticketID string, period entity.SalesRange) (entity.TicketSales, error)
+		OrganizerSales(ctx context.Context, accessToken string, period entity.SalesRange) (entity.SalesSummary, error)
+		OrganizerEventSales(ctx context.Context, accessToken, eventID string, period entity.SalesRange) (entity.EventSales, error)
+		OrganizerTicketSales(ctx context.Context, accessToken, eventID, ticketID string, period entity.SalesRange) (entity.TicketSales, error)
 	}
 
 	// Notice publishes orders so notification emails can be sent.

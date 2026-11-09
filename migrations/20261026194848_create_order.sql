@@ -9,6 +9,10 @@ CREATE TABLE orders (
     status VARCHAR(50) NOT NULL DEFAULT 'processing',
     failure_reason TEXT,
     expires_at TIMESTAMPTZ,
+    pending_at TIMESTAMPTZ,
+    paid_at TIMESTAMPTZ,
+    expired_at TIMESTAMPTZ,
+    cancelled_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at TIMESTAMPTZ,
@@ -47,6 +51,14 @@ CREATE INDEX orders_user_id_idx
 CREATE INDEX orders_status_expires_at_idx
     ON orders (status, expires_at)
     WHERE deleted_at IS NULL;
+
+CREATE INDEX orders_paid_at_idx
+    ON orders (paid_at)
+    WHERE deleted_at IS NULL AND status = 'paid';
+
+CREATE INDEX orders_pending_at_idx
+    ON orders (pending_at)
+    WHERE deleted_at IS NULL AND status = 'pending';
 
 CREATE INDEX order_items_order_id_idx
     ON order_items (order_id);

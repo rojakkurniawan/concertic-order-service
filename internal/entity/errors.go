@@ -12,6 +12,9 @@ var (
 	// ErrOrderNotFound indicates that the requested order does not exist.
 	ErrOrderNotFound = errors.New("order not found")
 
+	// ErrEventNotFound indicates that the requested event is not visible to the caller.
+	ErrEventNotFound = errors.New("event not found")
+
 	// ErrOrderNotProcessing indicates that the order is no longer waiting for a stock reply.
 	ErrOrderNotProcessing = errors.New("order is not processing")
 

@@ -19,6 +19,11 @@ func (r *V1) handleOrderError(ctx *gin.Context, err error, operation string) {
 		return
 	}
 
+	if errors.Is(err, entity.ErrEventNotFound) {
+		errorResponse(ctx, http.StatusNotFound, response.CodeEventNotFound, "event not found")
+		return
+	}
+
 	if errors.Is(err, entity.ErrTicketNotFound) {
 		errorResponse(ctx, http.StatusNotFound, response.CodeTicketNotFound, "ticket not found")
 		return

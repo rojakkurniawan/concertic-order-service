@@ -36,4 +36,18 @@ func NewRoutes(apiV1Group *gin.RouterGroup, order usecase.Order, jwtManager *jwt
 		adminTickets.GET("/:code", r.getTicket)
 		adminTickets.POST("/:code/verify", r.verifyTicket)
 	}
+
+	adminSales := protected.Group("/admin", middleware.RequireRoles(entity.RoleAdmin))
+	{
+		adminSales.GET("/sales", r.adminSales)
+		adminSales.GET("/events/:eventID/sales", r.adminEventSales)
+		adminSales.GET("/events/:eventID/tickets/:ticketID/sales", r.adminTicketSales)
+	}
+
+	organizerSales := protected.Group("/organizer", middleware.RequireRoles(entity.RoleOrganizer))
+	{
+		organizerSales.GET("/sales", r.organizerSales)
+		organizerSales.GET("/events/:eventID/sales", r.organizerEventSales)
+		organizerSales.GET("/events/:eventID/tickets/:ticketID/sales", r.organizerTicketSales)
+	}
 }

@@ -76,6 +76,17 @@ Role `admin`:
 | POST | `/v1/admin/orders/:orderID/payments/confirm` | Mengonfirmasi pembayaran dan menerbitkan tiket |
 | GET | `/v1/admin/tickets/:code` | Melihat tiket dari kode |
 | POST | `/v1/admin/tickets/:code/verify` | Memverifikasi tiket di pintu masuk |
+| GET | `/v1/admin/sales` | Analitik penjualan seluruh event. `from` inklusif, `to` eksklusif. Tanpa keduanya berarti seluruh riwayat |
+| GET | `/v1/admin/events/:eventID/sales` | Analitik satu event |
+| GET | `/v1/admin/events/:eventID/tickets/:ticketID/sales` | Analitik satu jenis tiket |
+
+Role `organizer`:
+
+| Method | Path | Keterangan |
+| --- | --- | --- |
+| GET | `/v1/organizer/sales` | Analitik event milik organizer |
+| GET | `/v1/organizer/events/:eventID/sales` | Analitik satu event milik organizer |
+| GET | `/v1/organizer/events/:eventID/tickets/:ticketID/sales` | Analitik satu jenis tiket milik organizer |
 
 ## RabbitMQ
 
