@@ -413,7 +413,7 @@ func (uc *UseCase) organizerEvents(ctx context.Context, token string) ([]catalog
 		query := url.Values{}
 		query.Set("page", strconv.Itoa(page))
 		query.Set("limit", strconv.Itoa(_catalogPageLimit))
-		if err := uc.http.GetJSONAuth(ctx, "/v1/organizer/events", token, query, &body); err != nil {
+		if err := uc.http.GetJSONAuth(ctx, "/v1/events/organizer", token, query, &body); err != nil {
 			return nil, fmt.Errorf("order.UseCase.organizerEvents: %w", err)
 		}
 
@@ -429,7 +429,7 @@ func (uc *UseCase) organizerEvents(ctx context.Context, token string) ([]catalog
 
 func (uc *UseCase) organizerEvent(ctx context.Context, token, eventID string) (catalogEvent, error) {
 	var body catalogEventEnvelope
-	err := uc.http.GetJSONAuth(ctx, "/v1/organizer/events/"+eventID, token, nil, &body)
+	err := uc.http.GetJSONAuth(ctx, "/v1/events/"+eventID, token, nil, &body)
 	if errors.Is(err, httpclient.ErrNotFound) {
 		return catalogEvent{}, entity.ErrEventNotFound
 	}
@@ -441,12 +441,12 @@ func (uc *UseCase) organizerEvent(ctx context.Context, token, eventID string) (c
 }
 
 func (uc *UseCase) organizerTickets(ctx context.Context, token, eventID string) ([]catalogTicket, error) {
-	return uc.ticketPages(ctx, "/v1/organizer/events/"+eventID+"/tickets", token)
+	return uc.ticketPages(ctx, "/v1/events/"+eventID+"/tickets", token)
 }
 
 func (uc *UseCase) oneOrganizerTicket(ctx context.Context, token, eventID, ticketID string) (catalogTicket, bool, error) {
 	var body catalogTicketEnvelope
-	err := uc.http.GetJSONAuth(ctx, "/v1/organizer/events/"+eventID+"/tickets/"+ticketID, token, nil, &body)
+	err := uc.http.GetJSONAuth(ctx, "/v1/events/"+eventID+"/tickets/"+ticketID, token, nil, &body)
 	if errors.Is(err, httpclient.ErrNotFound) {
 		return catalogTicket{}, false, nil
 	}

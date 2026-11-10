@@ -84,7 +84,7 @@ func (r *V1) createOrder(ctx *gin.Context) {
 // @Failure     403 {object} response.Error
 // @Failure     500 {object} response.Error
 // @Security    BearerAuth
-// @Router      /orders [get]
+// @Router      /orders/user [get]
 func (r *V1) listOrders(ctx *gin.Context) {
 	identity, exists := middleware.GetIdentity(ctx)
 	if !exists {
@@ -125,7 +125,7 @@ func (r *V1) listOrders(ctx *gin.Context) {
 // @Failure     403 {object} response.Error
 // @Failure     500 {object} response.Error
 // @Security    BearerAuth
-// @Router      /admin/orders [get]
+// @Router      /orders/admin/orders [get]
 func (r *V1) listAdminOrders(ctx *gin.Context) {
 	var query request.ListOrders
 	if err := ctx.ShouldBindQuery(&query); err != nil {
@@ -182,6 +182,36 @@ func (r *V1) getOrder(ctx *gin.Context) {
 	ctx.JSON(http.StatusOK, response.NewOrderResponse(order))
 }
 
+// @Summary     Get any order
+// @Description Get one order without buyer ownership
+// @ID          get-admin-order
+// @Tags        Order
+// @Produce     json
+// @Param       orderID path string true "Order ID"
+// @Success     200 {object} response.OrderResponse
+// @Failure     400 {object} response.Error
+// @Failure     401 {object} response.Error
+// @Failure     403 {object} response.Error
+// @Failure     404 {object} response.Error
+// @Failure     500 {object} response.Error
+// @Security    BearerAuth
+// @Router      /orders/admin/orders/{orderID} [get]
+func (r *V1) getAdminOrder(ctx *gin.Context) {
+	orderID := ctx.Param("orderID")
+	if err := uuid.Validate(orderID); err != nil {
+		errorResponse(ctx, http.StatusBadRequest, response.CodeInvalidRequest, "invalid order ID")
+		return
+	}
+
+	order, err := r.order.GetByID(ctx.Request.Context(), orderID)
+	if err != nil {
+		r.handleOrderError(ctx, err, "v1.V1.getAdminOrder: r.order.GetByID")
+		return
+	}
+
+	ctx.JSON(http.StatusOK, response.NewOrderResponse(order))
+}
+
 // @Summary     Confirm payment
 // @Description Confirm payment for a pending order and ask the event service to consume stock
 // @ID          confirm-order-payment
@@ -197,7 +227,7 @@ func (r *V1) getOrder(ctx *gin.Context) {
 // @Failure     409 {object} response.Error
 // @Failure     500 {object} response.Error
 // @Security    BearerAuth
-// @Router      /admin/orders/{orderID}/payments/confirm [post]
+// @Router      /orders/admin/orders/{orderID}/payments/confirm [post]
 func (r *V1) confirmPayment(ctx *gin.Context) {
 	orderID := ctx.Param("orderID")
 	if err := uuid.Validate(orderID); err != nil {

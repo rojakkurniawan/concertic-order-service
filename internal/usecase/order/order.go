@@ -136,8 +136,50 @@ func (uc *UseCase) Get(ctx context.Context, userID, orderID string) (entity.Orde
 	return order, nil
 }
 
-// GetTicket returns the issued ticket for a code.
-func (uc *UseCase) GetTicket(ctx context.Context, code string) (entity.IssuedTicket, error) {
+// GetByID returns any order for an administrator.
+func (uc *UseCase) GetByID(ctx context.Context, orderID string) (entity.Order, error) {
+	if err := uuid.Validate(strings.TrimSpace(orderID)); err != nil {
+		return entity.Order{}, entity.InvalidRequest("order ID must be a valid UUID")
+	}
+
+	order, err := uc.orders.GetByID(ctx, orderID)
+	if err != nil {
+		return entity.Order{}, err
+	}
+
+	return order, nil
+}
+
+// GetTicket returns an issued ticket when the organizer owns its event.
+func (uc *UseCase) GetTicket(ctx context.Context, accessToken, code string) (entity.IssuedTicket, error) {
+	ticket, err := uc.ownedTicket(ctx, accessToken, code)
+	if err != nil {
+		return entity.IssuedTicket{}, err
+	}
+
+	return ticket, nil
+}
+
+// CheckIn admits one owned ticket and marks it used.
+func (uc *UseCase) CheckIn(ctx context.Context, accessToken, code string) (entity.IssuedTicket, error) {
+	code, err := normalizeTicketCode(code)
+	if err != nil {
+		return entity.IssuedTicket{}, err
+	}
+
+	if _, err = uc.ownedTicket(ctx, accessToken, code); err != nil {
+		return entity.IssuedTicket{}, err
+	}
+
+	ticket, err := uc.orders.MarkTicketUsed(ctx, code, time.Now().UTC())
+	if err != nil {
+		return entity.IssuedTicket{}, err
+	}
+
+	return ticket, nil
+}
+
+func (uc *UseCase) ownedTicket(ctx context.Context, accessToken, code string) (entity.IssuedTicket, error) {
 	code, err := normalizeTicketCode(code)
 	if err != nil {
 		return entity.IssuedTicket{}, err
@@ -148,18 +190,10 @@ func (uc *UseCase) GetTicket(ctx context.Context, code string) (entity.IssuedTic
 		return entity.IssuedTicket{}, err
 	}
 
-	return ticket, nil
-}
-
-// VerifyTicket admits a valid ticket once.
-func (uc *UseCase) VerifyTicket(ctx context.Context, code string) (entity.IssuedTicket, error) {
-	code, err := normalizeTicketCode(code)
-	if err != nil {
-		return entity.IssuedTicket{}, err
-	}
-
-	ticket, err := uc.orders.MarkTicketUsed(ctx, code, time.Now().UTC())
-	if err != nil {
+	if _, err = uc.organizerEvent(ctx, accessToken, ticket.EventID); err != nil {
+		if errors.Is(err, entity.ErrEventNotFound) {
+			return entity.IssuedTicket{}, entity.ErrTicketNotFound
+		}
 		return entity.IssuedTicket{}, err
 	}
 
@@ -469,7 +503,7 @@ func (uc *UseCase) userEmail(ctx context.Context, accessToken string) (string, e
 		return "", entity.InvalidRequest("access token is required")
 	}
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, uc.authURL+"/v1/user/profile", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, uc.authURL+"/v1/auth/user", nil)
 	if err != nil {
 		return "", fmt.Errorf("order.UseCase.userEmail: http.NewRequest: %w", err)
 	}

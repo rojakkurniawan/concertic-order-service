@@ -14,9 +14,10 @@ type (
 		List(ctx context.Context, userID string, query entity.OrderListQuery) (entity.OrderList, error)
 		ListAll(ctx context.Context, query entity.OrderListQuery) (entity.OrderList, error)
 		Get(ctx context.Context, userID, orderID string) (entity.Order, error)
+		GetByID(ctx context.Context, orderID string) (entity.Order, error)
 		Confirm(ctx context.Context, orderID string) (entity.Order, error)
-		GetTicket(ctx context.Context, code string) (entity.IssuedTicket, error)
-		VerifyTicket(ctx context.Context, code string) (entity.IssuedTicket, error)
+		GetTicket(ctx context.Context, accessToken, code string) (entity.IssuedTicket, error)
+		CheckIn(ctx context.Context, accessToken, code string) (entity.IssuedTicket, error)
 		ApplyReserved(ctx context.Context, stock entity.ReservedStock) error
 		ApplyRejected(ctx context.Context, orderID, reason string) error
 		ApplyReleased(ctx context.Context, orderID string) error

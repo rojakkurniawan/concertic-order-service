@@ -65,28 +65,29 @@ Role `user`:
 | Method | Path | Keterangan |
 | --- | --- | --- |
 | POST | `/v1/orders` | Membuat pesanan tiket |
-| GET | `/v1/orders` | Daftar pesanan milik pembeli |
+| GET | `/v1/orders/user` | Daftar pesanan milik pembeli |
 | GET | `/v1/orders/:orderID` | Detail satu pesanan milik pembeli |
 
 Role `admin`:
 
 | Method | Path | Keterangan |
 | --- | --- | --- |
-| GET | `/v1/admin/orders` | Daftar seluruh pesanan |
-| POST | `/v1/admin/orders/:orderID/payments/confirm` | Mengonfirmasi pembayaran dan menerbitkan tiket |
-| GET | `/v1/admin/tickets/:code` | Melihat tiket dari kode |
-| POST | `/v1/admin/tickets/:code/verify` | Memverifikasi tiket di pintu masuk |
-| GET | `/v1/admin/sales` | Analitik penjualan seluruh event. `from` inklusif, `to` eksklusif. Tanpa keduanya berarti seluruh riwayat |
-| GET | `/v1/admin/events/:eventID/sales` | Analitik satu event |
-| GET | `/v1/admin/events/:eventID/tickets/:ticketID/sales` | Analitik satu jenis tiket |
+| GET | `/v1/orders/admin/orders` | Daftar seluruh pesanan |
+| GET | `/v1/orders/admin/orders/:orderID` | Detail satu pesanan |
+| POST | `/v1/orders/admin/orders/:orderID/payments/confirm` | Mengonfirmasi pembayaran dan menerbitkan tiket |
+| GET | `/v1/orders/admin/sales` | Analitik penjualan seluruh event. `from` inklusif, `to` eksklusif. Tanpa keduanya berarti seluruh riwayat |
+| GET | `/v1/orders/admin/events/:eventID/sales` | Analitik satu event |
+| GET | `/v1/orders/admin/events/:eventID/tickets/:ticketID/sales` | Analitik satu jenis tiket |
 
 Role `organizer`:
 
 | Method | Path | Keterangan |
 | --- | --- | --- |
-| GET | `/v1/organizer/sales` | Analitik event milik organizer |
-| GET | `/v1/organizer/events/:eventID/sales` | Analitik satu event milik organizer |
-| GET | `/v1/organizer/events/:eventID/tickets/:ticketID/sales` | Analitik satu jenis tiket milik organizer |
+| GET | `/v1/orders/organizer/sales` | Analitik event milik organizer |
+| GET | `/v1/orders/organizer/events/:eventID/sales` | Analitik satu event milik organizer |
+| GET | `/v1/orders/organizer/events/:eventID/tickets/:ticketID/sales` | Analitik satu jenis tiket milik organizer |
+| GET | `/v1/orders/organizer/tickets/:ticketCode` | Detail tiket peserta pada event milik organizer |
+| POST | `/v1/orders/organizer/tickets/:ticketCode/check-in` | Menandai tiket peserta sebagai sudah dipakai |
 
 ## RabbitMQ
 

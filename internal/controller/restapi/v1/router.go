@@ -21,33 +21,26 @@ func NewRoutes(apiV1Group *gin.RouterGroup, order usecase.Order, jwtManager *jwt
 	orders := protected.Group("/orders", middleware.RequireRoles(entity.RoleUser))
 	{
 		orders.POST("", r.createOrder)
-		orders.GET("", r.listOrders)
+		orders.GET("/user", r.listOrders)
 		orders.GET("/:orderID", r.getOrder)
 	}
 
-	adminOrders := protected.Group("/admin/orders", middleware.RequireRoles(entity.RoleAdmin))
+	admin := protected.Group("/orders/admin", middleware.RequireRoles(entity.RoleAdmin))
 	{
-		adminOrders.GET("", r.listAdminOrders)
-		adminOrders.POST("/:orderID/payments/confirm", r.confirmPayment)
+		admin.GET("/orders", r.listAdminOrders)
+		admin.GET("/orders/:orderID", r.getAdminOrder)
+		admin.POST("/orders/:orderID/payments/confirm", r.confirmPayment)
+		admin.GET("/sales", r.adminSales)
+		admin.GET("/events/:eventID/sales", r.adminEventSales)
+		admin.GET("/events/:eventID/tickets/:ticketID/sales", r.adminTicketSales)
 	}
 
-	adminTickets := protected.Group("/admin/tickets", middleware.RequireRoles(entity.RoleAdmin))
+	organizer := protected.Group("/orders/organizer", middleware.RequireRoles(entity.RoleOrganizer))
 	{
-		adminTickets.GET("/:code", r.getTicket)
-		adminTickets.POST("/:code/verify", r.verifyTicket)
-	}
-
-	adminSales := protected.Group("/admin", middleware.RequireRoles(entity.RoleAdmin))
-	{
-		adminSales.GET("/sales", r.adminSales)
-		adminSales.GET("/events/:eventID/sales", r.adminEventSales)
-		adminSales.GET("/events/:eventID/tickets/:ticketID/sales", r.adminTicketSales)
-	}
-
-	organizerSales := protected.Group("/organizer", middleware.RequireRoles(entity.RoleOrganizer))
-	{
-		organizerSales.GET("/sales", r.organizerSales)
-		organizerSales.GET("/events/:eventID/sales", r.organizerEventSales)
-		organizerSales.GET("/events/:eventID/tickets/:ticketID/sales", r.organizerTicketSales)
+		organizer.GET("/sales", r.organizerSales)
+		organizer.GET("/events/:eventID/sales", r.organizerEventSales)
+		organizer.GET("/events/:eventID/tickets/:ticketID/sales", r.organizerTicketSales)
+		organizer.GET("/tickets/:ticketCode", r.getTicket)
+		organizer.POST("/tickets/:ticketCode/check-in", r.checkInTicket)
 	}
 }
