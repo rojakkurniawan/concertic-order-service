@@ -630,17 +630,21 @@ func (r *Repo) listItems(ctx context.Context, orderID string) ([]entity.OrderIte
 			return nil, fmt.Errorf("order.Repo.listItems: Scan: %w", err)
 		}
 
-		attendees, err := r.listAttendees(ctx, item.ID)
-		if err != nil {
-			return nil, err
-		}
-
-		item.Attendees = attendees
 		items = append(items, item)
 	}
 
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("order.Repo.listItems: rows.Err: %w", err)
+	}
+	rows.Close()
+
+	for i := range items {
+		attendees, err := r.listAttendees(ctx, items[i].ID)
+		if err != nil {
+			return nil, err
+		}
+
+		items[i].Attendees = attendees
 	}
 
 	return items, nil
