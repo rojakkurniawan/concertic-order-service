@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/rojakkurniawan/concertic-order-service/pkg/logger"
@@ -32,6 +33,7 @@ type Server struct {
 	queues   []string
 	routes   map[string]Route
 	prefetch int
+	channel  sync.Mutex
 
 	incoming map[string]<-chan amqp.Delivery
 	stop     chan struct{}
@@ -80,7 +82,7 @@ func New(url, exchange string, queues []string, routes map[string]Route, l logge
 		return nil, fmt.Errorf("direct.Server.New: %w", err)
 	}
 
-	if err := conn.Channel.Qos(s.prefetch, 0, false); err != nil {
+	if err := conn.Channel.Qos(s.prefetch, 0, true); err != nil {
 		conn.Close()
 
 		return nil, fmt.Errorf("direct.Server.New: Qos: %w", err)
@@ -155,8 +157,25 @@ func (s *Server) Shutdown() error {
 
 func (s *Server) loop() error {
 	merged := make(chan inbound)
+	jobs := make(chan inbound)
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+
+	var workers sync.WaitGroup
+	for i := 0; i < s.prefetch; i++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for item := range jobs {
+				s.handle(item.queue, item.delivery)
+			}
+		}()
+	}
+
+	defer func() {
+		cancel()
+		close(jobs)
+		workers.Wait()
+	}()
 
 	for queue, deliveries := range s.incoming {
 		go s.forward(ctx, merged, queue, deliveries)
@@ -167,19 +186,19 @@ func (s *Server) loop() error {
 	for {
 		select {
 		case <-s.stop:
-			cancel()
-
 			return nil
 		case amqpErr := <-connClosed:
-			cancel()
-
 			if amqpErr == nil {
 				return fmt.Errorf("direct.Server: connection closed")
 			}
 
 			return fmt.Errorf("direct.Server: connection closed: %w", amqpErr)
 		case item := <-merged:
-			s.handle(item.queue, item.delivery)
+			select {
+			case <-s.stop:
+				return nil
+			case jobs <- item:
+			}
 		}
 	}
 }
@@ -241,7 +260,7 @@ func (s *Server) handle(queue string, delivery amqp.Delivery) {
 	}
 
 	if routingKey != "" {
-		if err := s.conn.PublishJSON(context.Background(), s.exchange, routingKey, payload); err != nil {
+		if err := s.publish(routingKey, payload); err != nil {
 			s.logger.Error(fmt.Errorf("direct.Server.handle: %s: %w", queue, err))
 			s.nack(delivery, true)
 
@@ -252,13 +271,26 @@ func (s *Server) handle(queue string, delivery amqp.Delivery) {
 	s.ack(delivery)
 }
 
+func (s *Server) publish(routingKey string, payload any) error {
+	s.channel.Lock()
+	defer s.channel.Unlock()
+
+	return s.conn.PublishJSON(context.Background(), s.exchange, routingKey, payload)
+}
+
 func (s *Server) ack(delivery amqp.Delivery) {
+	s.channel.Lock()
+	defer s.channel.Unlock()
+
 	if err := s.conn.Ack(delivery); err != nil {
 		s.logger.Error(fmt.Errorf("direct.Server.ack: %w", err))
 	}
 }
 
 func (s *Server) nack(delivery amqp.Delivery, requeue bool) {
+	s.channel.Lock()
+	defer s.channel.Unlock()
+
 	if err := s.conn.Nack(delivery, requeue); err != nil {
 		s.logger.Error(fmt.Errorf("direct.Server.nack: %w", err))
 	}
